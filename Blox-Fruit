@@ -1,6 +1,5 @@
--- CELEST HUB v6 | Blox Fruits | Delta mobile/PC
--- Base da v5 + 5 idiomas (nomes das abas), cores personalizadas ao vivo,
--- modo cinema, modo futurista, atalhos de aba e transição de cor.
+-- CELEST HUB v9 ENXUTA | Blox Fruits | Delta mobile/PC
+-- Versão reduzida: português e inglês. Mesmas funções da v9.
 -- Sem auto farm, sem aimbot e sem webhook. Teste numa conta alt.
 
 local Players = game:GetService("Players")
@@ -54,7 +53,9 @@ local S = {
 	KFly = "F", KNoclip = "N", KJump = "J", KHub = "RightShift", KStop = "End", KFruit = "G", KChest = "H",
 	Prof = "1",
 	Cinema = false, ReactPart = false, TabKeys = true, Future = false, Glass = 82,
-	Lang = "Português",
+	Lang = "Português", OpenAnim = "Mola", Breath = false,
+	ProfName = "", ProfTitle = "", ProfTone = "Celeste", ProfAnim = false,
+	TitleSize = 11, ShowAbout = true,
 }
 local NOSAVE = {WalkOn = true, JumpOn = true, Fly = true, Noclip = true, InfJump = true, Water = true, Cinema = true}
 local DEF = {}
@@ -73,21 +74,51 @@ local function loadCfg(file)
 end
 loadCfg(CFG)
 
----------------------------------------------------------------- IDIOMAS (nomes das abas)
-local LANGS = {"Português", "English", "Español", "Français", "Deutsch"}
-local TR = {
-	["Português"] = {Início="Início", Jogador="Jogador", ESP="ESP", Radar="Radar", Teleporte="Teleporte", Ferramentas="Ferramentas", Servidor="Servidor", Temas="Temas", Visual="Visual", Imagens="Imagens", Teclas="Teclas", Perfis="Perfis", ["Modo Avançado"]="Modo Avançado", Notificações="Notificações", Info="Info", Diagnóstico="Diagnóstico", Ajustes="Ajustes"},
-	["English"] = {Início="Home", Jogador="Player", ESP="ESP", Radar="Radar", Teleporte="Teleport", Ferramentas="Tools", Servidor="Server", Temas="Themes", Visual="Visual", Imagens="Images", Teclas="Keys", Perfis="Profiles", ["Modo Avançado"]="Advanced", Notificações="Notifications", Info="Info", Diagnóstico="Diagnostics", Ajustes="Settings"},
-	["Español"] = {Início="Inicio", Jogador="Jugador", ESP="ESP", Radar="Radar", Teleporte="Teletransporte", Ferramentas="Herramientas", Servidor="Servidor", Temas="Temas", Visual="Visual", Imagens="Imágenes", Teclas="Teclas", Perfiles="Perfiles", Perfis="Perfiles", ["Modo Avançado"]="Modo Avanzado", Notificações="Notificaciones", Info="Info", Diagnóstico="Diagnóstico", Ajustes="Ajustes"},
-	["Français"] = {Início="Accueil", Jogador="Joueur", ESP="ESP", Radar="Radar", Teleporte="Téléport", Ferramentas="Outils", Servidor="Serveur", Temas="Thèmes", Visual="Visuel", Imagens="Images", Teclas="Touches", Perfis="Profils", ["Modo Avançado"]="Mode Avancé", Notificações="Notifications", Info="Infos", Diagnóstico="Diagnostic", Ajustes="Réglages"},
-	["Deutsch"] = {Início="Start", Jogador="Spieler", ESP="ESP", Radar="Radar", Teleporte="Teleport", Ferramentas="Werkzeuge", Servidor="Server", Temas="Themes", Visual="Visuell", Imagens="Bilder", Teclas="Tasten", Perfis="Profile", ["Modo Avançado"]="Erweitert", Notificações="Benachrichtigungen", Info="Info", Diagnóstico="Diagnose", Ajustes="Einstellungen"},
+---------------------------------------------------------------- IDIOMAS (PT e EN)
+local LANGS = {"Português", "English"}
+local LIDX = {["Português"] = 1, ["English"] = 2}
+local TRX = {
+	["Início"] = {"Início", "Home"}, ["Jogador"] = {"Jogador", "Player"}, ["Radar"] = {"Radar", "Radar"},
+	["Teleporte"] = {"Teleporte", "Teleport"}, ["Ferramentas"] = {"Ferramentas", "Tools"}, ["Servidor"] = {"Servidor", "Server"},
+	["Temas"] = {"Temas", "Themes"}, ["Visual"] = {"Visual", "Visual"}, ["Imagens"] = {"Imagens", "Images"},
+	["Teclas"] = {"Teclas", "Keys"}, ["Perfis"] = {"Perfis", "Profiles"}, ["Perfil"] = {"Perfil", "Profile"},
+	["Personalizar"] = {"Personalizar", "Customize"}, ["Modo Avançado"] = {"Modo Avançado", "Advanced"},
+	["Notificações"] = {"Notificações", "Notifications"}, ["Info"] = {"Info", "Info"},
+	["Diagnóstico"] = {"Diagnóstico", "Diagnostics"}, ["Ajustes"] = {"Ajustes", "Settings"},
+	["🔍 Buscar..."] = {"🔍 Buscar...", "🔍 Search..."}, ["Bem-vindo"] = {"Bem-vindo", "Welcome"},
+	["toque para pular"] = {"toque para pular", "tap to skip"}, ["Sessão"] = {"Sessão", "Session"},
+	["Jogo atual"] = {"Jogo atual", "Current game"}, ["Mar atual"] = {"Mar atual", "Current sea"},
+	["Ações rápidas"] = {"Ações rápidas", "Quick actions"}, ["Seu espaço"] = {"Seu espaço", "Your space"},
+	["Movimento"] = {"Movimento", "Movement"}, ["Voar"] = {"Voar", "Fly"}, ["Noclip"] = {"Noclip", "Noclip"},
+	["Parar tudo"] = {"Parar tudo", "Stop all"}, ["Ajustes"] = {"Ajustes", "Settings"},
+	["Idioma da interface"] = {"Idioma da interface", "Interface language"},
+	["Salvar configuração"] = {"Salvar configuração", "Save settings"},
+	["Restaurar padrões"] = {"Restaurar padrões", "Restore defaults"},
+	["Gerar relatório"] = {"Gerar relatório", "Generate report"},
+	["Copiar relatório"] = {"Copiar relatório", "Copy report"},
+	["Nenhuma notificação ainda."] = {"Nenhuma notificação ainda.", "No notifications yet."},
+	["Nenhum erro até agora."] = {"Nenhum erro até agora.", "No errors so far."},
 }
-local function tr(k)
-	local d = TR[S.Lang] or TR["Português"]
-	return d[k] or k
+local UPMAP = {}
+for k in pairs(TRX) do UPMAP[string.upper(k)] = k end
+
+local function tr(s)
+	local e = TRX[s]
+	if e then return e[LIDX[S.Lang] or 1] end
+	return s
 end
 
----------------------------------------------------------------- TEMAS
+local function trText(o)
+	if o == nil or o == "" then return o end
+	local key, up = o, false
+	if not TRX[key] and UPMAP[o] then key = UPMAP[o]; up = true end
+	local e = TRX[key]
+	if not e then return o end
+	local t = e[LIDX[S.Lang] or 1]
+	return up and string.upper(t) or t
+end
+
+---------------------------------------------------------------- TEMAS (23)
 local function th(bg, side, card, line, text, sub, a1, a2)
 	return {bg = Color3.fromHex(bg), side = Color3.fromHex(side), card = Color3.fromHex(card), line = Color3.fromHex(line),
 		text = Color3.fromHex(text), sub = Color3.fromHex(sub), a1 = Color3.fromHex(a1), a2 = Color3.fromHex(a2)}
@@ -106,8 +137,27 @@ local THEMES = {
 	Aurora = th("#0B1816", "#112622", "#1B3832", "#2A5A4E", "#ECFFF9", "#82B4A5", "#34E6A0", "#5A78FF"),
 	Grafite = th("#1C1C1C", "#262626", "#363636", "#4A4A4A", "#F5F5F5", "#969696", "#D2D2D7", "#7D7D8C"),
 	["Celeste Claro"] = th("#F4F1EE", "#E8E3DF", "#FFFFFF", "#D6CEC8", "#2A2420", "#7A6E66", "#0A84FF", "#5AC8FA"),
+	["Pôr do Sol"] = th("#1A0F1E", "#24142B", "#321D3A", "#4E2E5A", "#FFF1E6", "#C9A0B8", "#FF8A5B", "#FF3D7F"),
+	Floresta = th("#0A140D", "#0F1E14", "#16291C", "#24402D", "#EAF5EC", "#8DAE95", "#7BD389", "#2E8B57"),
+	Deserto = th("#1E1710", "#2A2116", "#3A2E20", "#58472F", "#FFF6E8", "#B9A386", "#F4B860", "#D9733A"),
+	["Ártico"] = th("#0A1420", "#0F1C2C", "#18293D", "#2A4262", "#F0F8FF", "#9FB8D4", "#B8E6FF", "#7FC8F8"),
+	["Neon Rosa"] = th("#12061A", "#1C0A28", "#2A1038", "#4A1C5E", "#FFEAFB", "#C98FDB", "#FF3EA5", "#8A2BE2"),
+	Terra = th("#1A1410", "#241C16", "#33281F", "#52402F", "#F5EDE3", "#A89278", "#C48B5C", "#7A5230"),
+	["Cinza Neon"] = th("#0E0F12", "#14161B", "#1C1F26", "#2E333D", "#F2F4F8", "#8A93A3", "#00E5FF", "#7C4DFF"),
+	["Aurora Quente"] = th("#1A0E12", "#241419", "#331C22", "#52303A", "#FFF1EC", "#C99A9E", "#FFB347", "#FF5E7E"),
+	["Neon Azul"] = th("#05070D", "#0A0E18", "#101727", "#1E2A44", "#E8F1FF", "#7F95BC", "#00B3FF", "#2D5BFF"),
+	["Verde Matrix"] = th("#030A05", "#071209", "#0C1E10", "#18361D", "#D6FFE0", "#5FA575", "#00FF6A", "#00B34A"),
+	["Vulcão Noturno"] = th("#130806", "#1C0D09", "#2A140E", "#4A241A", "#FFEDE3", "#C9917E", "#FF6A2B", "#FFB000"),
+	["Lavanda Suave"] = th("#F6F3FB", "#ECE7F5", "#FFFFFF", "#D8D0EA", "#2E2740", "#7D7394", "#B58CFF", "#7FA7FF"),
+	["Oceano Profundo"] = th("#020B14", "#05121F", "#0A1D30", "#15324F", "#DDF4FF", "#6E95B3", "#0FD3D3", "#0A6FB3"),
+	["Ouro Real"] = th("#120E06", "#1B150A", "#27200F", "#43371C", "#FFF8E1", "#B9A06A", "#FFD97A", "#C8961E"),
+	Rubi = th("#12050A", "#1C0810", "#2A0E18", "#4B1A2E", "#FFEEF3", "#C98AA0", "#FF2D6F", "#A3002F"),
+	Safira = th("#050814", "#0A1024", "#111A36", "#22305E", "#EAF0FF", "#8D9CC8", "#4D7CFF", "#1F3FBF"),
+	Menta = th("#F0FBF6", "#E2F7EE", "#FFFFFF", "#C5E8D8", "#1B3A2D", "#5C8A76", "#2FD39A", "#16A374"),
+	Nebulosa = th("#0A0716", "#120D24", "#1C1436", "#3A2A63", "#F3EEFF", "#9C8DC7", "#FF6AD5", "#6A5BFF"),
+	["Pôr do Sol Dourado"] = th("#1A1206", "#261A0A", "#352410", "#5A3F1C", "#FFF6E0", "#C9A46A", "#FFC145", "#FF7A2F"),
 }
-local THEMEN = {"Celeste", "Âmbar", "Meia-noite", "Esmeralda", "Ametista", "Cereja", "Neon Vermelho", "Gelo", "Dourado", "Oceano", "Aurora", "Grafite", "Celeste Claro"}
+local THEMEN = {"Celeste", "Âmbar", "Meia-noite", "Esmeralda", "Ametista", "Cereja", "Neon Vermelho", "Gelo", "Dourado", "Oceano", "Aurora", "Grafite", "Celeste Claro", "Pôr do Sol", "Floresta", "Deserto", "Ártico", "Neon Rosa", "Terra", "Cinza Neon", "Aurora Quente", "Neon Azul", "Verde Matrix", "Vulcão Noturno", "Lavanda Suave", "Oceano Profundo", "Ouro Real", "Rubi", "Safira", "Menta", "Nebulosa", "Pôr do Sol Dourado"}
 local KEYOPTS = {"Nenhuma", "F", "G", "H", "J", "K", "L", "M", "N", "B", "Z", "X", "C", "V", "P", "O", "RightShift", "RightControl", "End", "Insert", "Home", "F1", "F2", "F3", "F4"}
 
 local C = {white = Color3.new(1, 1, 1), black = Color3.new(0, 0, 0)}
@@ -138,7 +188,7 @@ end
 local function dist(p) local r = root() return r and math.floor((p - r.Position).Magnitude) or 0 end
 local function fmtTime(s) s = math.floor(s) return string.format("%02d:%02d:%02d", s // 3600, s % 3600 // 60, s % 60) end
 local SEAS = {[2753915549] = "Primeiro Mar", [4442272183] = "Segundo Mar", [7449423635] = "Terceiro Mar"}
-local function sea() return SEAS[game.PlaceId] or "Outro lugar" end
+local function sea() return tr(SEAS[game.PlaceId] or "Outro lugar") end
 local function asset(v)
 	v = tostring(v or "")
 	if v == "" then return "" end
@@ -232,10 +282,11 @@ local function renderLog()
 		local e = logs[i]
 		lines[#lines + 1] = e[1] .. "  " .. e[2] .. " — " .. e[3]
 	end
-	logText.Text = (#lines > 0) and table.concat(lines, "\n") or "Nenhuma notificação ainda."
+	logText.Text = (#lines > 0) and table.concat(lines, "\n") or tr("Nenhuma notificação ainda.")
 end
 local function notify(title, msg, dur, force)
-	table.insert(logs, 1, {os.date("%H:%M:%S"), tostring(title), tostring(msg)})
+	title, msg = tr(tostring(title)), tr(tostring(msg))
+	table.insert(logs, 1, {os.date("%H:%M:%S"), title, msg})
 	while #logs > 40 do table.remove(logs) end
 	renderLog()
 	if not S.Notify and not force then return end
@@ -248,8 +299,8 @@ local function notify(title, msg, dur, force)
 	corner(ic, 10)
 	new("UIGradient", {Color = ColorSequence.new(C.a1, C.a2), Rotation = 45}, ic)
 	new("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "✦", TextColor3 = C.white, TextSize = 14, Font = Enum.Font.GothamBold}, ic)
-	new("TextLabel", {Size = UDim2.new(1, -60, 0, 18), Position = UDim2.fromOffset(52, 8), BackgroundTransparency = 1, Text = tostring(title), TextColor3 = C.text, TextSize = 13, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, f)
-	new("TextLabel", {Size = UDim2.new(1, -60, 0, 16), Position = UDim2.fromOffset(52, 26), BackgroundTransparency = 1, Text = tostring(msg), TextColor3 = C.sub, TextSize = 12, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, f)
+	new("TextLabel", {Size = UDim2.new(1, -60, 0, 18), Position = UDim2.fromOffset(52, 8), BackgroundTransparency = 1, Text = title, TextColor3 = C.text, TextSize = 13, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, f)
+	new("TextLabel", {Size = UDim2.new(1, -60, 0, 16), Position = UDim2.fromOffset(52, 26), BackgroundTransparency = 1, Text = msg, TextColor3 = C.sub, TextSize = 12, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, f)
 	local pbg = new("Frame", {Size = UDim2.new(1, -24, 0, 2), Position = UDim2.new(0, 12, 1, -6), BackgroundColor3 = C.line, BorderSizePixel = 0}, f)
 	local pfill = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.white, BorderSizePixel = 0}, pbg)
 	new("UIGradient", {Color = ColorSequence.new(C.a1, C.a2)}, pfill)
@@ -288,25 +339,53 @@ local function fitScale()
 	return math.clamp(math.min(vp.X / (WW + 40), vp.Y / (HH + 60)), 0.45, 1) * (S.Scale / 100)
 end
 local function updBlur() tw(blur, 0.4, {Size = (S.Blur and isOpen) and 12 or 0}) end
+
 local function setOpen(v)
 	isOpen = v
+	local sc, kind = fitScale(), S.OpenAnim
 	if v then
 		win.Visible = true
 		win.GroupTransparency = 1
-		uscale.Scale = fitScale() * 0.9
-		tw(win, 0.35, {GroupTransparency = 0})
-		tw(uscale, 0.5, {Scale = fitScale()}, Enum.EasingStyle.Back)
+		win.Position = UDim2.fromScale(0.5, 0.5)
+		if kind == "Nenhuma" then
+			uscale.Scale = sc
+			win.GroupTransparency = 0
+		elseif kind == "Zoom" then
+			uscale.Scale = sc * 0.5
+			tw(win, 0.3, {GroupTransparency = 0})
+			tw(uscale, 0.45, {Scale = sc}, Enum.EasingStyle.Back)
+		elseif kind == "Deslizar" then
+			uscale.Scale = sc
+			win.Position = UDim2.new(0.5, 0, 0.5, 60)
+			tw(win, 0.3, {GroupTransparency = 0})
+			tw(win, 0.5, {Position = UDim2.fromScale(0.5, 0.5)}, Enum.EasingStyle.Quint)
+		else
+			uscale.Scale = sc * 0.6
+			win.Position = UDim2.new(0.5, 0, 0.5, 30)
+			tw(win, 0.35, {GroupTransparency = 0})
+			tw(win, 0.6, {Position = UDim2.fromScale(0.5, 0.5)}, Enum.EasingStyle.Back)
+			tw(uscale, 0.6, {Scale = sc}, Enum.EasingStyle.Back)
+		end
 		shadowHolder.Visible = S.Shadow
 	else
-		tw(win, 0.25, {GroupTransparency = 1})
-		tw(uscale, 0.25, {Scale = fitScale() * 0.9})
 		shadowHolder.Visible = false
+		if kind == "Nenhuma" then
+			win.Visible = false
+		elseif kind == "Zoom" then
+			tw(win, 0.25, {GroupTransparency = 1})
+			tw(uscale, 0.25, {Scale = sc * 0.5})
+		elseif kind == "Deslizar" then
+			tw(win, 0.25, {GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, 60)})
+		else
+			tw(win, 0.25, {GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, 20)})
+			tw(uscale, 0.25, {Scale = sc * 0.7}, Enum.EasingStyle.Quad)
+		end
 		task.delay(0.28, function() if not isOpen then win.Visible = false end end)
 	end
 	updBlur()
 end
 
----------------------------------------------------------------- BARRA LATERAL E LAYOUT
+---------------------------------------------------------------- BARRA LATERAL E PERFIL
 local side = new("Frame", {Size = UDim2.new(0, 158, 1, 0), BorderSizePixel = 0, BackgroundTransparency = 0.1}, win)
 tc(side, "BackgroundColor3", "side")
 local logo = new("Frame", {Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(14, 14), BackgroundColor3 = C.white, BorderSizePixel = 0}, side)
@@ -322,15 +401,22 @@ tc(profile, "BackgroundColor3", "card")
 corner(profile, 14)
 local av = new("ImageLabel", {Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(9, 9), BackgroundColor3 = C.line, BorderSizePixel = 0}, profile)
 corner(av, 16)
-new("UIStroke", {Thickness = 1.5, Color = C.a1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, av)
-tc(new("TextLabel", {Size = UDim2.new(1, -54, 0, 16), Position = UDim2.fromOffset(50, 9), BackgroundTransparency = 1, Text = lp.DisplayName, TextSize = 12, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, profile), "TextColor3", "text")
-tc(new("TextLabel", {Size = UDim2.new(1, -54, 0, 14), Position = UDim2.fromOffset(50, 25), BackgroundTransparency = 1, Text = "@" .. lp.Name, TextSize = 10, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, profile), "TextColor3", "sub")
+local avStroke = new("UIStroke", {Thickness = 1.5, Color = C.a1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, av)
+local profNameL = tc(new("TextLabel", {Size = UDim2.new(1, -54, 0, 16), Position = UDim2.fromOffset(50, 9), BackgroundTransparency = 1, Text = lp.DisplayName, TextSize = 12, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, profile), "TextColor3", "text")
+local profTitleL = tc(new("TextLabel", {Size = UDim2.new(1, -54, 0, 14), Position = UDim2.fromOffset(50, 25), BackgroundTransparency = 1, Text = "@" .. lp.Name, TextSize = 10, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd}, profile), "TextColor3", "sub")
 task.spawn(function()
 	local ok, img = pcall(function()
 		return Players:GetUserThumbnailAsync(lp.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
 	end)
 	if ok and img then av.Image = img end
 end)
+
+local function applyProfile()
+	profNameL.Text = (S.ProfName ~= "" and S.ProfName) or lp.DisplayName
+	profTitleL.Text = (S.ProfTitle ~= "" and S.ProfTitle) or ("@" .. lp.Name)
+	local t = THEMES[S.ProfTone] or THEMES.Celeste
+	avStroke.Color = t.a1
+end
 
 local tabList = new("ScrollingFrame", {Size = UDim2.new(1, -16, 1, -128), Position = UDim2.fromOffset(8, 60), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, side)
 local indicator = new("Frame", {Size = UDim2.new(1, -4, 0, 34), Position = UDim2.fromOffset(2, 0), BorderSizePixel = 0, Visible = false, ZIndex = 1}, tabList)
@@ -424,24 +510,18 @@ end
 local TABS = {
 	{"Início", "⌂"}, {"Jogador", "☻"}, {"ESP", "◉"}, {"Radar", "◎"}, {"Teleporte", "➤"}, {"Ferramentas", "⚒"},
 	{"Servidor", "⇄"}, {"Temas", "◆"}, {"Visual", "◐"}, {"Imagens", "▣"}, {"Teclas", "⌨"}, {"Perfis", "❖"},
-	{"Modo Avançado", "✦"}, {"Notificações", "✉"}, {"Info", "ⓘ"}, {"Diagnóstico", "⚑"}, {"Ajustes", "⚙"},
+	{"Perfil", "☺"}, {"Personalizar", "✎"}, {"Modo Avançado", "✦"}, {"Notificações", "✉"}, {"Info", "ⓘ"}, {"Diagnóstico", "⚑"}, {"Ajustes", "⚙"},
 }
 for i, t in ipairs(TABS) do
 	local b = new("TextButton", {Size = UDim2.new(1, 0, 0, 34), BackgroundColor3 = C.card, BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = i}, tabList)
 	corner(b, 11)
 	new("TextLabel", {Size = UDim2.fromOffset(20, 34), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1, Text = t[2], TextColor3 = C.sub, TextSize = 13, Font = Enum.Font.GothamBold}, b)
-	local lbl = new("TextLabel", {Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = tr(t[1]), TextColor3 = C.sub, TextSize = 13, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left}, b)
+	local lbl = new("TextLabel", {Size = UDim2.new(1, -44, 1, 0), Position = UDim2.fromOffset(34, 0), BackgroundTransparency = 1, Text = t[1], TextColor3 = C.sub, TextSize = 13, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left}, b)
 	local dot = new("Frame", {Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), BackgroundColor3 = C.white, BorderSizePixel = 0}, b)
 	corner(dot, 3)
 	acc(dot, "BackgroundColor3")
 	tabBtns[t[1]] = {b = lbl, btn = b, dot = dot}
 	b.MouseButton1Click:Connect(function() showTab(t[1]) end)
-end
-
--- atualiza os nomes das abas e o título ao trocar de idioma
-local function relabelTabs()
-	for name, t in pairs(tabBtns) do t.b.Text = tr(name) end
-	titleL.Text = tr(curTab or "Início")
 end
 
 ---------------------------------------------------------------- COMPONENTES
@@ -459,7 +539,7 @@ local function item(page, text, h, rw, ly)
 end
 
 local function section(page, text)
-	local l = new("TextLabel", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = string.upper(text), TextSize = 11, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left}, page)
+	local l = new("TextLabel", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = string.upper(text), TextSize = S.TitleSize or 11, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left}, page)
 	acc(l, "TextColor3")
 	table.insert(rows, {f = l, t = "", page = page, sec = true})
 end
@@ -586,7 +666,7 @@ local function dropdown(page, text, opts, key, cb)
 	local v = tc(new("TextButton", {Size = UDim2.new(0, 150, 0, 28), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), BackgroundColor3 = C.line, Text = "", TextSize = 12, Font = Enum.Font.GothamBold, AutoButtonColor = false, TextTruncate = Enum.TextTruncate.AtEnd}, f), "TextColor3", "text")
 	tc(v, "BackgroundColor3", "line")
 	corner(v, 10)
-	local d = {refresh = function() v.Text = tostring(S[key]) .. "  ⌄" end}
+	local d = {refresh = function() v.Text = tr(tostring(S[key])) .. "  ⌄" end}
 	d.refresh()
 	table.insert(drs, d)
 	v.MouseButton1Click:Connect(function()
@@ -778,7 +858,7 @@ local function chestItems()
 	local t = {}
 	for _, c in ipairs(chestList()) do
 		local p = partOf(c)
-		if p then t[#t + 1] = {inst = c, part = p, dist = dist(p.Position), text = "Baú", color = Color3.fromRGB(90, 220, 255)} end
+		if p then t[#t + 1] = {inst = c, part = p, dist = dist(p.Position), text = tr("Baú"), color = Color3.fromRGB(90, 220, 255)} end
 	end
 	return sortItems(t)
 end
@@ -998,14 +1078,14 @@ local function splash(done)
 		local ch = title:sub(i, i)
 		letters[i] = new("TextLabel", {Size = UDim2.fromOffset(ch == " " and 12 or 24, 40), BackgroundTransparency = 1, Text = ch, TextColor3 = C.text, TextSize = 30, Font = Enum.Font.GothamBlack, TextTransparency = 1, LayoutOrder = i}, tRow)
 	end
-	local sub = new("TextLabel", {Size = UDim2.new(1, 0, 0, 20), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.71), BackgroundTransparency = 1, Text = "Bem-vindo, " .. lp.DisplayName, TextColor3 = C.sub, TextSize = 13, Font = Enum.Font.GothamMedium, TextTransparency = 1}, root_)
+	local sub = new("TextLabel", {Size = UDim2.new(1, 0, 0, 20), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.71), BackgroundTransparency = 1, Text = tr("Bem-vindo") .. ", " .. lp.DisplayName, TextColor3 = C.sub, TextSize = 13, Font = Enum.Font.GothamMedium, TextTransparency = 1}, root_)
 
 	local track = new("Frame", {Size = UDim2.fromOffset(200, 4), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.82), BackgroundColor3 = C.line, BorderSizePixel = 0}, root_)
 	corner(track, 2)
 	local fill = new("Frame", {Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.white, BorderSizePixel = 0}, track)
 	corner(fill, 2)
 	new("UIGradient", {Color = ColorSequence.new(C.a1, C.a2)}, fill)
-	new("TextLabel", {Size = UDim2.new(1, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.86), BackgroundTransparency = 1, Text = "toque para pular", TextColor3 = C.sub, TextSize = 10, Font = Enum.Font.Gotham, TextTransparency = 0.4}, root_)
+	new("TextLabel", {Size = UDim2.new(1, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.86), BackgroundTransparency = 1, Text = tr("toque para pular"), TextColor3 = C.sub, TextSize = 10, Font = Enum.Font.Gotham, TextTransparency = 0.4}, root_)
 
 	task.spawn(function()
 		wait2(0.2)
@@ -1137,6 +1217,14 @@ loop(0.05, function()
 	if not isOpen then return end
 	if S.Spin then winStrokeGrad.Rotation = (winStrokeGrad.Rotation + 1.5) % 360 end
 end)
+loop(0.03, function()
+	if not (S.Breath and isOpen) then return end
+	uscale.Scale = fitScale() * (1 + 0.004 * math.sin(os.clock() * 1.5))
+end)
+loop(0.03, function()
+	if not (S.ProfAnim and isOpen) then return end
+	avStroke.Thickness = 1.5 + 1.2 * (0.5 + 0.5 * math.sin(os.clock() * 3))
+end)
 
 local function stopAll()
 	for _, k in ipairs({"WalkOn", "JumpOn", "Fly", "Noclip", "InfJump", "Water"}) do S[k] = false end
@@ -1209,7 +1297,7 @@ local function calcRun()
 	local goal = parseNum(calc.goal)
 	local rate = parseNum(calc.rate) or beliRate()
 	if not goal then
-		calcOut.Text = "Digite o Beli desejado e aperte Enter."
+		calcOut.Text = tr("Digite o Beli desejado e aperte Enter.")
 		return
 	end
 	if not rate or rate <= 0 then
@@ -1399,6 +1487,16 @@ loop(0.05, function()
 	winBorder.Color = C.a1:Lerp(C.a2, a)
 end)
 
+conn(UIS.InputBegan:Connect(function(i)
+	if not isPress(i) or not isOpen or S.Reduce then return end
+	local ring = new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(i.Position.X, i.Position.Y), Size = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 80}, gui)
+	corner(ring, 99)
+	local st = new("UIStroke", {Thickness = 2, Color = C.a1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, ring)
+	tw(ring, 0.6, {Size = UDim2.fromOffset(160, 160)})
+	tw(st, 0.6, {Transparency = 1})
+	task.delay(0.65, function() pcall(function() ring:Destroy() end) end)
+end))
+
 ---------------------------------------------------------------- PÁGINAS
 do
 	local p = newPage("Início")
@@ -1415,10 +1513,13 @@ do
 	local banner = new("Frame", {Size = UDim2.new(1, -4, 0, 70), BackgroundColor3 = C.card, BorderSizePixel = 0}, p)
 	tc(banner, "BackgroundColor3", "card")
 	corner(banner, 16)
-	new("UIGradient", {Color = ColorSequence.new(C.a1, C.a2), Rotation = 0, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.95)})}, banner)
+	local bannerGrad = new("UIGradient", {Color = ColorSequence.new(C.a1, C.a2), Rotation = 0, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.95)})}, banner)
 	bannerImg = new("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Visible = false}, banner)
 	corner(bannerImg, 16)
 	bannerTxt = tc(new("TextLabel", {Size = UDim2.new(1, -28, 1, 0), Position = UDim2.fromOffset(16, 0), BackgroundTransparency = 1, Text = "Bem-vindo, " .. lp.DisplayName, TextSize = 16, Font = Enum.Font.GothamBlack, TextXAlignment = Enum.TextXAlignment.Left}, banner), "TextColor3", "text")
+	loop(0.03, function()
+		if S.Spin and isOpen then bannerGrad.Rotation = (bannerGrad.Rotation + 0.6) % 360 end
+	end)
 	section(p, "Ações rápidas")
 	button(p, "Ir até a fruta mais próxima", goFruit, true)
 	button(p, "Ir até o baú mais próximo", goChest)
@@ -1436,6 +1537,9 @@ do
 	toggle(p, "Botão flutuante ✦", "Floating", function() fbtn.Visible = S.Floating end)
 	toggle(p, "Painel rápido na lateral", "Quick", function() quick.Visible = S.Quick end)
 	toggle(p, "Mostrar FPS e ping no topo", "Chip", function() chip.Visible = S.Chip end)
+	local aboutLabel = label(p, "Celest Hub • Blox Fruits • utilidades", 36)
+	aboutLabel.Parent.Visible = S.ShowAbout
+	H.aboutFrame = aboutLabel.Parent
 end
 
 do
@@ -1659,11 +1763,11 @@ do
 	section(p, "Perfis (3 slots)")
 	dropdown(p, "Slot selecionado", {"1", "2", "3"}, "Prof")
 	button(p, "Salvar configuração atual no slot", function()
-		local ok = pcall(function() writefile(profFile(S.Prof), HttpService:JSONEncode(snapshot())) end)
+		local ok = pcall(function() writefile(H.profFile(S.Prof), HttpService:JSONEncode(H.snapshot())) end)
 		notify("Perfis", ok and ("Slot " .. S.Prof .. " salvo ✦") or "Seu executor não salva arquivos", 3, true)
 	end, true)
 	button(p, "Carregar slot", function()
-		local ok, d = pcall(function() return HttpService:JSONDecode(readfile(profFile(S.Prof))) end)
+		local ok, d = pcall(function() return HttpService:JSONDecode(readfile(H.profFile(S.Prof))) end)
 		if ok and type(d) == "table" then
 			H.applySnapshot(d)
 			notify("Perfis", "Slot " .. S.Prof .. " carregado ✦", 3, true)
@@ -1672,12 +1776,12 @@ do
 		end
 	end)
 	button(p, "Apagar slot", function()
-		pcall(function() delfile(profFile(S.Prof)) end)
+		pcall(function() delfile(H.profFile(S.Prof)) end)
 		notify("Perfis", "Slot " .. S.Prof .. " apagado", 2.5, true)
 	end)
 	section(p, "Backup")
 	button(p, "Copiar backup (tudo)", function()
-		local ok = pcall(function() setclipboard(HttpService:JSONEncode(snapshot())) end)
+		local ok = pcall(function() setclipboard(HttpService:JSONEncode(H.snapshot())) end)
 		notify("Backup", ok and "Copiado!" or "Seu executor não copia texto", 2.5, true)
 	end)
 	input(p, "Restaurar backup", "cole o backup + Enter", function(t)
@@ -1692,12 +1796,51 @@ do
 end
 
 do
+	local p = newPage("Perfil")
+	section(p, "Seu perfil no painel")
+	input(p, "Nome exibido", "ex: Mestre das Frutas", function(t)
+		S.ProfName = t
+		applyProfile()
+		notify("Perfil", "Nome atualizado ✦", 2)
+	end, true)
+	input(p, "Título do perfil", "ex: Caçador de Baús", function(t)
+		S.ProfTitle = t
+		applyProfile()
+		notify("Perfil", "Título atualizado ✦", 2)
+	end, true)
+	dropdown(p, "Cor do perfil", THEMEN, "ProfTone", function() applyProfile() end)
+	toggle(p, "Animar anel do avatar", "ProfAnim")
+	button(p, "Aplicar perfil", function()
+		applyProfile()
+		notify("Perfil", "Perfil aplicado ✦", 2)
+	end, true)
+	button(p, "Restaurar perfil padrão", function()
+		S.ProfName, S.ProfTitle, S.ProfTone = "", "", "Celeste"
+		applyProfile()
+		notify("Perfil", "Perfil padrão restaurado", 2)
+	end)
+	label(p, "Isso só muda o que aparece no seu painel. Não altera o seu perfil no jogo.", 44)
+end
+
+do
+	local p = newPage("Personalizar")
+	section(p, "Títulos das seções")
+	slider(p, "Tamanho do título", 9, 16, "TitleSize", function() H.applyTitles() end, " px")
+	section(p, "Sobre")
+	toggle(p, "Mostrar rodapé em Início", "ShowAbout", function() H.applyTitles() end)
+	label(p, "Essas opções só mudam a aparência do painel.", 40)
+end
+
+do
 	local p = newPage("Modo Avançado")
 	section(p, "Visual futurista")
 	toggle(p, "Modo futurista (grade e linha de varredura)", "Future", function() applyFuture() end)
 	slider(p, "Brilho do vidro", 50, 100, "Glass", function(v)
 		win.BackgroundTransparency = 1 - v / 100
 	end, "%")
+	section(p, "Animações")
+	dropdown(p, "Animação de abertura", {"Mola", "Deslizar", "Zoom", "Nenhuma"}, "OpenAnim")
+	toggle(p, "Respiração suave da janela", "Breath")
 	section(p, "Cinema")
 	toggle(p, "Modo cinema (painel grande e desfocado)", "Cinema", function() applyCinema() end)
 	label(p, "Modo futurista e cinema só mudam a aparência. Não alteram nada do jogo.", 44)
@@ -1778,12 +1921,13 @@ do
 		errs = {}
 		errText.Text = "Nenhum erro até agora."
 	end)
+	label(p, "A captura de erros depende do executor. Se algo falhar, copie o relatório e os erros e me envie.", 50)
 end
 
 do
 	local p = newPage("Ajustes")
 	section(p, "Idioma")
-	dropdown(p, "Idioma da interface", LANGS, "Lang", function() relabelTabs() end)
+	dropdown(p, "Idioma da interface", LANGS, "Lang", function() H.applyLang() end)
 	section(p, "Proteção")
 	toggle(p, "Anti-AFK", "AFK")
 	toggle(p, "Tela de abertura (intro)", "Splash")
@@ -1805,9 +1949,69 @@ do
 	label(p, "Atalho: RightShift (PC) abre e fecha o hub. No celular, use o botão ✦.", 44)
 end
 
+---------------------------------------------------------------- TRADUÇÃO
+local function markAll()
+	for _, d in ipairs(gui:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+			if d:GetAttribute("pt") == nil then d:SetAttribute("pt", d.Text) end
+			if d:IsA("TextBox") and d:GetAttribute("pth") == nil then d:SetAttribute("pth", d.PlaceholderText) end
+		end
+	end
+end
+
+local function translateAll()
+	for _, d in ipairs(gui:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+			local o = d:GetAttribute("pt")
+			if o and not d:IsA("TextBox") then d.Text = trText(o) end
+			if d:IsA("TextBox") then
+				local ph = d:GetAttribute("pth")
+				if ph then d.PlaceholderText = trText(ph) end
+			end
+		end
+	end
+end
+
+function H.applyLang()
+	translateAll()
+	titleL.Text = tr(curTab or "Início")
+	bannerTxt.Text = tr("Bem-vindo") .. ", " .. lp.DisplayName
+	renderLog()
+	for _, d in ipairs(drs) do d.refresh() end
+end
+
+---------------------------------------------------------------- EASTER EGGS
+search:GetPropertyChangedSignal("Text"):Connect(function()
+	local q = string.lower(search.Text)
+	if q == "celest" then
+		notify("Celest Hub", "Você encontrou o easter egg ✦ Feito com carinho.", 4, true)
+	elseif q == "frutas" then
+		notify("Frutas", "Você já encontrou " .. #fruitList() .. " frutas no mapa agora.", 4, true)
+	elseif q == "aurora" then
+		S.Theme = "Aurora Quente"
+		H.applyTheme()
+		notify("Easter egg", "Tema Aurora Quente ativado ✦", 3, true)
+	elseif q == "neve" then
+		S.PartOn = true
+		S.PartType = "Neve"
+		syncParticles()
+		notify("Neve", "Modo neve ativado ❄", 3, true)
+	elseif q == "reset" then
+		S.Theme = "Celeste"
+		H.applyTheme()
+		notify("Reset", "Tema Celeste restaurado ✦", 3, true)
+	end
+end)
+
+function H.applyTitles()
+	for _, r in ipairs(rows) do
+		if r.sec and r.f:IsA("TextLabel") then r.f.TextSize = S.TitleSize end
+	end
+	if H.aboutFrame then H.aboutFrame.Visible = S.ShowAbout end
+end
+
 ---------------------------------------------------------------- APLICAR, SALVAR, DESCARREGAR
-local function profFile(n) return "CelestHub_p" .. tostring(n) .. ".json" end
-local function snapshot()
+function H.snapshot()
 	local d = {}
 	for k, v in pairs(S) do
 		if not NOSAVE[k] and (type(v) == "string" or type(v) == "number" or type(v) == "boolean") then d[k] = v end
@@ -1815,12 +2019,14 @@ local function snapshot()
 	return d
 end
 
+function H.profFile(n) return "CelestHub_p" .. tostring(n) .. ".json" end
+
 function H.diagReport()
 	local L, ex, mem = {}, "?", 0
 	pcall(function() ex = tostring(identifyexecutor()) end)
 	pcall(function() mem = math.floor(Stats:GetTotalMemoryUsageMb()) end)
 	local function chk(ok, name) L[#L + 1] = (ok and "✓ " or "✗ ") .. name end
-	L[#L + 1] = "Celest Hub v6 • " .. ex .. " • PlaceId " .. game.PlaceId .. " • " .. sea()
+	L[#L + 1] = "Celest Hub v9 enxuta • " .. ex .. " • PlaceId " .. game.PlaceId .. " • " .. sea()
 	chk(type(writefile) == "function" and type(readfile) == "function", "Salvar arquivos")
 	chk(type(setclipboard) == "function", "Área de transferência")
 	chk(type(gethui) == "function", "gethui (UI protegida)")
@@ -1854,6 +2060,7 @@ function H.applyTheme()
 			task.wait(0.03)
 		end
 	end)
+	applyProfile()
 end
 
 function H.applyImages()
@@ -1872,6 +2079,13 @@ function H.applyImages()
 	bannerTxt.Visible = bn == ""
 end
 
+function H.applySnapshot(d)
+	for k, v in pairs(d) do
+		if k ~= "Prof" and S[k] ~= nil and type(S[k]) == type(v) and not NOSAVE[k] then S[k] = v end
+	end
+	H.applyAll()
+end
+
 function H.applyAll()
 	H.applyTheme()
 	applyLayout()
@@ -1884,25 +2098,20 @@ function H.applyAll()
 	applyWater()
 	applyEffects()
 	applyFuture()
+	applyProfile()
 	fbtn.Visible = S.Floating
 	quick.Visible = S.Quick
 	chip.Visible = S.Chip
 	if S.Hour ~= 14 then Lighting.ClockTime = S.Hour end
 	if S.FOV ~= 70 then cam.FieldOfView = S.FOV end
 	syncParticles()
-	relabelTabs()
+	H.applyTitles()
+	H.applyLang()
 	refreshAll()
 end
 
-function H.applySnapshot(d)
-	for k, v in pairs(d) do
-		if k ~= "Prof" and S[k] ~= nil and type(S[k]) == type(v) and not NOSAVE[k] then S[k] = v end
-	end
-	H.applyAll()
-end
-
 function H.saveMain()
-	local ok = pcall(function() writefile(CFG, HttpService:JSONEncode(snapshot())) end)
+	local ok = pcall(function() writefile(CFG, HttpService:JSONEncode(H.snapshot())) end)
 	notify("Configuração", ok and "Salva! Carrega sozinha ao reexecutar." or "Seu executor não salva arquivos", 3, true)
 end
 
@@ -1932,6 +2141,7 @@ function H.unload()
 end
 
 ---------------------------------------------------------------- ABERTURA
+markAll()
 H.applyAll()
 showTab("Início")
 task.defer(function() moveIndicator("Início", false) end)
