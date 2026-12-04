@@ -1,1 +1,1 @@
-# Celest-Hub
+# CelestHub
