@@ -2461,3 +2461,588 @@ end)()
 end)()
 
 -- Pronto: o hub abre sozinho logo depois deste ponto (a Parte 1 chama U.boot).
+-- ===== CELEST HUB · PARTE 3 de 4 (cole logo ABAIXO da Parte 2, no MESMO script) =====
+if not (U and U.addPage and U.defaults and GM and GM.redeemAll and THEMES and ORD) then
+	warn("[Celest Hub] Cole a Parte 3 DEPOIS da Parte 2, no mesmo script.")
+	return
+end
+
+U.defaults({
+	CodesRetryHrs = 0, CodesUrl = "", CodesFetch = false,
+	RaidOn = false, RaidChip = "Flame", RaidAutoStart = true, RaidBuyChip = true, RaidCount = 0,
+	MatOn = false, Material = "Mystic Droplet", MastOn = false, MastWeapon = "Blox Fruit", MastGoal = 300,
+	BuildOn = false, Build = "Melee", BuildPts = 3,
+	FavThemes = {}, ThemeAuto = false, DayTheme = "Dawn", NightTheme = "Celeste",
+	GenHue = 230, GenSat = 60, GenMode = "Escuro", MixB = "", MixPct = 50,
+})
+brandSub.Text = "Blox Fruits Edition • v1.1"
+-- executa cada bloco protegido: se um falhar, os outros continuam
+U.run = function(f) local ok, e = pcall(f) if not ok then warn("[Celest Hub] " .. tostring(e)) end end
+
+------------------------------------------------------------------
+-- 1) 20 TEMAS NOVOS (total 32)
+------------------------------------------------------------------
+U.run(function()
+	local list = {
+		{"Sakura", "#1a1017", "#20141c", "#291a24", "#3d2535", "#fff0f6", "#b88aa2", "#4a2c3e", "#1a0a12", "#ff8fc0", "#ffb3d6"},
+		{"Matcha", "#0f1510", "#131b14", "#19231b", "#28392b", "#eef8ea", "#86a27f", "#314635", "#0b140c", "#9be37a", "#d6f06a"},
+		{"Royal", "#0b0b1f", "#10102b", "#171740", "#26266b", "#ecebff", "#8785c9", "#2f2f78", "#090920", "#7c6cff", "#4fa2ff"},
+		{"Ember", "#150a07", "#1c0e0a", "#26130e", "#40221a", "#ffeee6", "#bf8f7e", "#522b20", "#140704", "#ff6a3d", "#ffb03d"},
+		{"Glacier", "#09141c", "#0d1b25", "#12242f", "#1e3a4b", "#e8f7ff", "#7fb0c8", "#28485c", "#07121a", "#5ad1ff", "#9ee7ff"},
+		{"Mocha", "#17110e", "#1d1612", "#261c17", "#3b2c24", "#f6ece3", "#b39a86", "#4a372c", "#150d09", "#d4a373", "#e9c9a0"},
+		{"Neon", "#0a0a12", "#0f0f1b", "#151526", "#26264a", "#ffffff", "#8a8ab8", "#2e2e5a", "#07070f", "#39ff9c", "#00d9ff"},
+		{"Void", "#000000", "#060608", "#0c0c10", "#1a1a22", "#ececf4", "#6e6e86", "#25252f", "#000000", "#a78bfa", "#22d3ee"},
+		{"Cherry", "#17090d", "#1e0d12", "#281218", "#43202a", "#ffeef2", "#c08a98", "#542533", "#14060a", "#ff4d6d", "#ff8fa3"},
+		{"Peacock", "#051416", "#081b1e", "#0d2528", "#164247", "#e3fbfb", "#72a9ad", "#1f5359", "#041214", "#00d4c8", "#3b82f6"},
+		{"Twilight", "#120d24", "#181030", "#20173f", "#342666", "#f0ecff", "#9a90c8", "#40308a", "#0f0a20", "#ff9a3c", "#8f6cff"},
+		{"Mono", "#0f0f0f", "#151515", "#1c1c1c", "#2b2b2b", "#fafafa", "#888888", "#383838", "#0a0a0a", "#f5f5f5", "#a3a3a3"},
+		{"Blood", "#0d0000", "#150303", "#1f0707", "#381010", "#ffeaea", "#b07070", "#4a1515", "#0a0000", "#e60000", "#ff5a36"},
+		{"Abyss", "#040a14", "#07101e", "#0c192d", "#15294a", "#e3efff", "#6f89b5", "#1e3a68", "#030812", "#3b82f6", "#06b6d4"},
+		{"Toxic", "#0a1405", "#0f1c08", "#162a0d", "#264616", "#efffdc", "#86ae60", "#305a1a", "#081004", "#a3ff00", "#2bd600"},
+		{"Plum", "#170a1c", "#1e0f24", "#28142f", "#43224d", "#fbeaff", "#b48ac0", "#55296a", "#12071a", "#d946ef", "#8b5cf6"},
+		{"Lilac", "#f6f0ff", "#e9defb", "#ffffff", "#d9cbf0", "#24123d", "#7d6a9e", "#cdbfe6", "#ffffff", "#8b5cf6", "#ec4899"},
+		{"Peach", "#fff4ec", "#ffe5d4", "#ffffff", "#f2cdb4", "#3a1d0e", "#a07258", "#e8c9b2", "#ffffff", "#ff7a45", "#ff4d8d"},
+		{"Cloud", "#f3f6fb", "#e3e9f4", "#ffffff", "#d3dcec", "#14213d", "#66779a", "#c7d2e6", "#ffffff", "#2563eb", "#06b6d4"},
+		{"Latte", "#f2f8ee", "#e0eed8", "#ffffff", "#cfe2c3", "#1a2e12", "#6a8a5a", "#c4d9b6", "#ffffff", "#5aa02c", "#a3c936"},
+	}
+	for _, e in ipairs(list) do
+		if not THEMES[e[1]] then
+			THEMES[e[1]] = Th(e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11])
+			THEME_ORDER[#THEME_ORDER + 1] = e[1]
+		end
+	end
+end)
+
+------------------------------------------------------------------
+-- 2) MAIS FONTES
+------------------------------------------------------------------
+U.run(function()
+	local extra = {
+		{"Gotham", "Gotham", "GothamBold"}, {"SourceSans", "SourceSans", "SourceSansBold"}, {"Roboto", "Roboto"}, {"Condensed", "RobotoCondensed"},
+		{"RobotoMono", "RobotoMono"}, {"Ubuntu", "Ubuntu"}, {"Oswald", "Oswald"}, {"Jura", "Jura"}, {"Michroma", "Michroma"}, {"Bangers", "Bangers"},
+		{"Fredoka", "FredokaOne"}, {"Garamond", "Garamond"}, {"Bodoni", "Bodoni"}, {"Fondamento", "Fondamento"}, {"Antique", "Antique"},
+		{"Fantasy", "Fantasy"}, {"Typewriter", "SpecialElite"}, {"Creepster", "Creepster"}, {"Indie", "IndieFlower"}, {"Patrick", "PatrickHand"},
+		{"Kalam", "Kalam"}, {"Cartoon", "Cartoon"}, {"Lucky", "LuckiestGuy"}, {"Sarpanch", "Sarpanch"}, {"Titillium", "TitilliumWeb"},
+		{"Josefin", "JosefinSans"}, {"Amatic", "AmaticSC"}, {"Denk", "DenkOne"}, {"Marker", "PermanentMarker"}, {"Arial", "Arial", "ArialBold"}, {"Gothic", "GrenzeGotisch"},
+	}
+	for _, e in ipairs(extra) do
+		if not FONTS[e[1]] then addFont(e[1], e[2], e[3]) end
+		if FONTS[e[1]] then
+			local have = false
+			for _, k in ipairs(FONT_LIST) do if k == e[1] then have = true break end end
+			if not have then FONT_LIST[#FONT_LIST + 1] = e[1] end
+		end
+	end
+end)
+
+------------------------------------------------------------------
+-- 3) GALERIA: temas, favoritos, tema do dia, gerador de paleta, misturador, fontes
+------------------------------------------------------------------
+U.run(function()
+	ORD.gallery = 10.5
+	if S.Theme == "Misturado" and not THEMES.Misturado then S.Theme = "Celeste" end
+	local function genTheme()
+		local h, s = S.GenHue / 360, S.GenSat / 100
+		local h2 = (h + 0.12) % 1
+		local function hx(hh, ss, vv) return "#" .. Color3.fromHSV(hh, math.clamp(ss, 0, 1), math.clamp(vv, 0, 1)):ToHex() end
+		if S.GenMode == "Escuro" then
+			THEMES.Gerado = Th(hx(h, s * 0.6, 0.07), hx(h, s * 0.55, 0.10), hx(h, s * 0.5, 0.15), hx(h, s * 0.45, 0.26), hx(h, 0.05, 0.97), hx(h, s * 0.35, 0.72),
+				hx(h, s * 0.5, 0.34), hx(h, s * 0.6, 0.06), hx(h, s, 1), hx(h2, s * 0.8, 1))
+		else
+			THEMES.Gerado = Th(hx(h, s * 0.06, 0.98), hx(h, s * 0.12, 0.92), "#ffffff", hx(h, s * 0.2, 0.85), hx(h, 0.55, 0.18), hx(h, 0.25, 0.46),
+				hx(h, s * 0.2, 0.80), "#ffffff", hx(h, s, 0.88), hx(h2, s * 0.8, 0.90))
+		end
+	end
+	genTheme()
+	local sc = U.addPage("gallery", "Galeria|Gallery", "❖")
+	local cardStrokes, fstroke = {}, {}
+	local function mkGrid(cw, ch)
+		return new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = ord(sc), Parent = sc},
+			{new("UIGridLayout", {CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder})})
+	end
+	local favGrid
+	local function rebuildFavs()
+		for _, c in ipairs(favGrid:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+		local names = {}
+		for n, v in pairs(S.FavThemes) do if v and THEMES[n] then names[#names + 1] = n end end
+		table.sort(names)
+		for _, n in ipairs(names) do
+			local th = THEMES[n]
+			local b = new("TextButton", {BackgroundColor3 = H(th.card), Text = "★ " .. n, TextSize = 11, TextColor3 = H(th.acc), Font = Enum.Font.GothamBold, AutoButtonColor = false, Parent = favGrid}, {corner(7)})
+			new("UIStroke", {Color = H(th.acc), Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b})
+			b.MouseButton1Click:Connect(function() U.sfx("click"); S.UseCustom = false; setTheme(n) end)
+		end
+	end
+	local function themeCard(grid, name)
+		local th = THEMES[name]
+		local b = new("TextButton", {BackgroundColor3 = H(th.bg), Text = "", AutoButtonColor = false, Parent = grid}, {corner(7)})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 8), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = white, BorderSizePixel = 0, Parent = b},
+			{corner(4), new("UIGradient", {Color = ColorSequence.new(H(th.acc), H(th.acc2))})})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 19), BackgroundColor3 = H(th.card), BorderSizePixel = 0, Parent = b}, {corner(3)})
+		new("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 27), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = H(th.text), Parent = b})
+		cardStrokes[name] = new("UIStroke", {Color = H(th.acc), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = (S.Theme == name), Parent = b})
+		local star = new("TextButton", {Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -1, 0, 24), BackgroundTransparency = 1,
+			Text = S.FavThemes[name] and "★" or "☆", TextSize = 14, TextColor3 = H(th.acc), Font = Enum.Font.GothamBold, AutoButtonColor = false, ZIndex = 3, Parent = b})
+		star.MouseButton1Click:Connect(function()
+			S.FavThemes[name] = (not S.FavThemes[name]) or nil
+			star.Text = S.FavThemes[name] and "★" or "☆"
+			rebuildFavs()
+		end)
+		b.MouseButton1Click:Connect(function() U.sfx("click"); S.UseCustom = false; setTheme(name) end)
+	end
+	section(sc, "Favoritos|Favorites", "Toque na ☆ de um tema para fixá-lo aqui.|Tap the ☆ on a theme to pin it here.")
+	favGrid = mkGrid(98, 30)
+	rebuildFavs()
+	section(sc, "Todos os temas|All themes")
+	local grid = mkGrid(98, 46)
+	for _, name in ipairs(THEME_ORDER) do themeCard(grid, name) end
+
+	local g = group(sc, "gallery")
+	section(sc, "Atalhos de tema|Theme shortcuts")
+	g = group(sc, "gallery")
+	button(g, "Tema aleatório|Random theme", function()
+		local pool = {}
+		for _, n in ipairs(THEME_ORDER) do if n ~= S.Theme then pool[#pool + 1] = n end end
+		S.UseCustom = false
+		setTheme(pool[math.random(#pool)])
+	end, true)
+	button(g, "Tema do dia|Theme of the day", function()
+		S.UseCustom = false
+		local n = THEME_ORDER[(math.floor(os.time() / 86400) % #THEME_ORDER) + 1]
+		setTheme(n)
+		toast("Tema|Theme", safe(n), 2)
+	end)
+	local lastPeriod
+	local function applyPeriod(force)
+		if not S.ThemeAuto then return end
+		local h = tonumber(os.date("%H")) or 12
+		local p = (h >= 19 or h < 7) and "n" or "d"
+		if p == lastPeriod and not force then return end
+		lastPeriod = p
+		local name = (p == "n") and S.NightTheme or S.DayTheme
+		if THEMES[name] then S.UseCustom = false; setTheme(name) end
+	end
+	toggle(g, "Trocar tema entre dia e noite|Switch theme between day and night", "ThemeAuto", function() applyPeriod(true) end, "Noite: 19h às 7h|Night: 7pm to 7am")
+	dropdown(g, "Tema do dia|Day theme", THEME_ORDER, "DayTheme", function() lastPeriod = nil; applyPeriod(true) end)
+	dropdown(g, "Tema da noite|Night theme", THEME_ORDER, "NightTheme", function() lastPeriod = nil; applyPeriod(true) end)
+	U.loop(30, function() applyPeriod(false) end)
+
+	section(sc, "Gerador de paleta|Palette generator", "Cria um tema inteiro a partir de uma cor base.|Builds a whole theme from a base color.")
+	g = group(sc, "gallery")
+	local pr = mkRow(g, 28, "preview", true)
+	local pbar = new("Frame", {Size = UDim2.new(1, -24, 0, 12), Position = UDim2.fromOffset(12, 8), BackgroundColor3 = white, BorderSizePixel = 0, Parent = pr}, {corner(6)})
+	local pgr = new("UIGradient", {Parent = pbar})
+	local function prev() pgr.Color = ColorSequence.new(H(THEMES.Gerado.acc), H(THEMES.Gerado.acc2)) end
+	prev()
+	slider(g, "Matiz (cor base)|Hue (base color)", 0, 360, "GenHue", function() genTheme(); prev() end, "°")
+	slider(g, "Saturação|Saturation", 10, 100, "GenSat", function() genTheme(); prev() end, "%")
+	dropdown(g, "Modo|Mode", {{"Escuro", "Escuro|Dark"}, {"Claro", "Claro|Light"}}, "GenMode", function() genTheme(); prev() end)
+	button(g, "Gerar e aplicar|Generate and apply", function() genTheme(); prev(); S.UseCustom = false; setTheme("Gerado") end, true)
+	button(g, "Paleta aleatória|Random palette", function()
+		S.GenHue, S.GenSat = math.random(0, 360), math.random(45, 95)
+		syncAll(); genTheme(); prev(); S.UseCustom = false; setTheme("Gerado")
+	end)
+
+	section(sc, "Misturador de temas|Theme mixer", "Mistura o tema atual com outro.|Blends the current theme with another.")
+	g = group(sc, "gallery")
+	input(g, "Misturar com (nome do tema)|Mix with (theme name)", "ex: Neon|e.g. Neon", function(t) S.MixB = t; toast("Tema|Theme", safe(t), 1.5) end)
+	info(g, "Segundo tema|Second theme", function() return S.MixB ~= "" and S.MixB or "—" end)
+	slider(g, "Quantidade do segundo|Amount of the second", 0, 100, "MixPct", nil, "%")
+	button(g, "Misturar e aplicar|Mix and apply", function()
+		local q, bn = S.MixB:lower():gsub("%s", ""), nil
+		for n in pairs(THEMES) do if n:lower() == q then bn = n end end
+		if not bn then toast("Tema|Theme", "Tema não encontrado.|Theme not found.", 2.5) return end
+		local a, b, p, out = THEMES[S.Theme] or THEMES.Celeste, THEMES[bn], S.MixPct / 100, {}
+		for k, v in pairs(a) do out[k] = "#" .. H(v):Lerp(H(b[k]), p):ToHex() end
+		THEMES.Misturado = out
+		S.UseCustom = false
+		setTheme("Misturado")
+	end, true)
+
+	section(sc, "Fontes|Fonts")
+	local fg = mkGrid(98, 34)
+	for _, key in ipairs(FONT_LIST) do
+		local b = new("TextButton", {Text = "Aa  " .. key, TextSize = 12, Font = FONTS[key][1], TextTruncate = AT, AutoButtonColor = false, Parent = fg}, {corner(7)})
+		bind(b, "BackgroundColor3", "card"); bind(b, "TextColor3", "text")
+		fstroke[key] = new("UIStroke", {Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = (S.Font == key), Parent = b})
+		bind(fstroke[key], "Color", "acc")
+		b.MouseButton1Click:Connect(function()
+			U.sfx("click")
+			S.Font = key
+			applyFont(); syncAll()
+			for k, s in pairs(fstroke) do s.Enabled = (k == key) end
+		end)
+	end
+	g = group(sc, "gallery")
+	info(g, "Temas disponíveis|Available themes", function() return tostring(#THEME_ORDER) end)
+	info(g, "Fontes disponíveis|Available fonts", function() return tostring(#FONT_LIST) end)
+	U.loop(0.6, function()
+		for n, s in pairs(cardStrokes) do s.Enabled = (S.Theme == n) end
+		for k, s in pairs(fstroke) do s.Enabled = (S.Font == k) end
+	end)
+end)
+
+------------------------------------------------------------------
+-- 4) CÓDIGOS v2: resgate automático
+------------------------------------------------------------------
+U.run(function()
+	ORD.codes = 3.2
+	local CF = "CelestHub_codes.json"
+	local st = {done = {}, bad = {}, raw = {}}
+	pcall(function()
+		if isfile and isfile(CF) then
+			local d = HS:JSONDecode(readfile(CF))
+			if type(d) == "table" then st.done, st.bad, st.raw = d.done or {}, d.bad or {}, d.raw or {} end
+		end
+	end)
+	local function save() pcall(function() writefile(CF, HS:JSONEncode(st)) end) end
+	local function cnt(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+	GM.codeState, GM.codesBusy, GM.codeProgress = st, false, ""
+	GM.redeeming = true -- bloqueia a versão antiga da Parte 2 (a nova assume o resgate)
+
+	local function classify(res)
+		local s = tostring(res or ""):lower()
+		if s == "" or s == "nil" then return "none" end
+		if s:find("wait") or s:find("cooldown") or s:find("too fast") then return "retry" end
+		if s:find("already") or s:find("used") then return "used" end
+		if s:find("invalid") or s:find("expired") or s:find("not found") or s:find("wrong") or s:find("doesn") then return "bad" end
+		if s:find("success") or s:find("reward") or s:find("redeem") or s:find("congrat") then return "ok" end
+		return "unknown"
+	end
+	function GM.redeemOne(code)
+		code = tostring(code):gsub("%s", "")
+		if code == "" or st.done[code] or st.bad[code] then return "skip" end
+		local rem = RepS:FindFirstChild("Remotes")
+		local rd = rem and rem:FindFirstChild("Redeem")
+		if not rd then GM.logCode(code .. " → remote?") return "none" end
+		local ok, res = pcall(function() return rd:InvokeServer(code) end)
+		local kind = ok and classify(res) or "none"
+		st.raw[code] = string.sub(ok and tostring(res) or "erro", 1, 40)
+		if kind == "ok" or kind == "used" or kind == "unknown" then st.done[code] = kind
+		elseif kind == "bad" then st.bad[code] = true end
+		save()
+		GM.logCode(code .. " → " .. st.raw[code])
+		if GM.refreshCodes then GM.refreshCodes() end
+		return kind
+	end
+	function GM.redeemAll()
+		if GM.codesBusy then return end
+		GM.codesBusy = true
+		task.spawn(function()
+			local todo = {}
+			for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then todo[#todo + 1] = c end end
+			if #todo == 0 then
+				toast("Códigos|Codes", "Nada novo para resgatar.|Nothing new to redeem.", 3)
+				GM.codesBusy = false
+				return
+			end
+			toast("Códigos|Codes", "Resgatando " .. #todo .. "...|Redeeming " .. #todo .. "...", 2.5)
+			local n, silent = {ok = 0, used = 0, bad = 0}, 0
+			for i, c in ipairs(todo) do
+				if not alive then break end
+				GM.codeProgress = i .. "/" .. #todo
+				local k = GM.redeemOne(c)
+				if k == "ok" or k == "unknown" then n.ok = n.ok + 1 elseif k == "used" then n.used = n.used + 1 elseif k == "bad" then n.bad = n.bad + 1 end
+				if k == "none" then
+					silent = silent + 1
+					if silent >= 3 then toast("Códigos|Codes", "O jogo não respondeu. Tente de novo mais tarde.|The game did not answer. Try again later.", 4) break end
+				else silent = 0 end
+				task.wait(1.6)
+			end
+			GM.codeProgress = ""
+			toast("Códigos|Codes", "✔ " .. n.ok .. "  •  " .. P("já usados|already used") .. " " .. n.used .. "  •  ✘ " .. n.bad, 5)
+			GM.webhook("🎁 " .. P("Códigos|Codes"), "✔ " .. n.ok .. " / " .. P("já usados|already used") .. " " .. n.used .. " / ✘ " .. n.bad, 5763719)
+			if GM.refreshCodes then GM.refreshCodes() end
+			GM.codesBusy = false
+		end)
+	end
+	function GM.addCode(c)
+		c = tostring(c):gsub("%s", "")
+		if c == "" then return end
+		local have = false
+		for _, x in ipairs(GM.Codes) do if x == c then have = true end end
+		if not have then GM.Codes[#GM.Codes + 1] = c end
+		task.spawn(function() GM.redeemOne(c) end)
+		if GM.refreshCodes then GM.refreshCodes() end
+	end
+	function GM.fetchCodes()
+		if S.CodesUrl == "" then toast("Códigos|Codes", "Defina a URL da lista primeiro.|Set the list URL first.", 3) return 0 end
+		local ok, body = pcall(function() return game:HttpGet(S.CodesUrl) end)
+		if not ok or type(body) ~= "string" then toast("Códigos|Codes", "Não consegui baixar a lista.|Could not download the list.", 3) return 0 end
+		if #body > 8000 then toast("Códigos|Codes", "Isso não parece uma lista de códigos.|That does not look like a code list.", 4) return 0 end
+		local have, added = {}, 0
+		for _, c in ipairs(GM.Codes) do have[c] = true end
+		for tok in body:gmatch("[%w_%-]+") do
+			if #tok >= 4 and #tok <= 40 and not have[tok] and added < 60 then have[tok] = true; GM.Codes[#GM.Codes + 1] = tok; added = added + 1 end
+		end
+		toast("Códigos|Codes", "+" .. added .. " " .. P("novos|new"), 3)
+		if GM.refreshCodes then GM.refreshCodes() end
+		return added
+	end
+	if S.AutoCodes then
+		task.delay(8, function() if S.CodesFetch then GM.fetchCodes() end GM.redeemAll() end)
+	end
+	local lastRun = tick()
+	U.loop(30, function()
+		if S.CodesRetryHrs > 0 and tick() - lastRun >= S.CodesRetryHrs * 3600 then
+			lastRun = tick()
+			if S.CodesFetch then GM.fetchCodes() end
+			GM.redeemAll()
+		end
+	end)
+
+	local sc = U.addPage("codes", "Códigos|Codes", "★")
+	section(sc, "Resgate automático|Auto redeem", "Resgata os códigos sozinho e lembra quais já foram usados.|Redeems codes by itself and remembers which were already used.")
+	local g = group(sc, "codes")
+	toggle(g, "Resgatar ao iniciar|Redeem on start", "AutoCodes", nil, "Roda 8 s depois de abrir o hub|Runs 8 s after the hub opens")
+	slider(g, "Repetir a cada (0 = não)|Repeat every (0 = off)", 0, 24, "CodesRetryHrs", nil, " h")
+	button(g, "Resgatar agora|Redeem now", function() GM.redeemAll() end, true)
+	button(g, "Reavaliar os inválidos|Re-check invalid ones", function() st.bad = {}; save(); if GM.refreshCodes then GM.refreshCodes() end end)
+	info(g, "Progresso|Progress", function() return GM.codesBusy and ((GM.codeProgress ~= "" and GM.codeProgress) or "…") or "—" end)
+	info(g, "Resgatados|Redeemed", function() return tostring(cnt(st.done)) end)
+	info(g, "Inválidos ou expirados|Invalid or expired", function() return tostring(cnt(st.bad)) end)
+	info(g, "Pendentes|Pending", function()
+		local n = 0
+		for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then n = n + 1 end end
+		return tostring(n)
+	end)
+	section(sc, "Lista online|Online list", "Cole o link de um texto simples com um código por linha. Eu não incluo nenhum link: use um de sua confiança.|Paste the link of a plain text with one code per line. I include no link: use one you trust.")
+	g = group(sc, "codes")
+	input(g, "URL da lista|List URL", "https://...", function(u) S.CodesUrl = u; toast("Códigos|Codes", "URL salva.|URL saved.", 2) end)
+	toggle(g, "Buscar a lista ao iniciar|Fetch the list on start", "CodesFetch")
+	button(g, "Buscar agora|Fetch now", function() GM.fetchCodes() end)
+	section(sc, "Adicionar|Add")
+	g = group(sc, "codes")
+	input(g, "Novo código|New code", "ABC123", function(c) GM.addCode(c) end)
+	section(sc, "Seus códigos|Your codes")
+	local listG = group(sc, "codes")
+	function GM.refreshCodes()
+		clearGroup(listG)
+		for i, c in ipairs(GM.Codes) do
+			if i > 80 then break end
+			local acts
+			if st.done[c] then acts = {}
+			elseif st.bad[c] then acts = {{t = "Reativar|Retry", w = 64, cb = function() st.bad[c] = nil; save(); GM.refreshCodes() end}}
+			else acts = {{t = "Resgatar|Redeem", primary = true, w = 66, cb = function() GM.redeemOne(c) end}} end
+			local mark = st.done[c] and "✔ " or (st.bad[c] and "✘ " or "… ")
+			rowItem(listG, mark .. c .. (st.raw[c] and ("  •  " .. safe(st.raw[c])) or ""), acts)
+		end
+	end
+	GM.refreshCodes()
+end)
+
+------------------------------------------------------------------
+-- 5) GRIND: Auto Raid, farm de materiais, maestria, build de status
+------------------------------------------------------------------
+U.run(function()
+	ORD.grind = 3.5
+	local oa = GM.anyAuto
+	GM.anyAuto = function() return oa() or S.RaidOn or S.MatOn or S.MastOn end
+	local os0 = U.statusFn
+	U.statusFn = function()
+		local s = os0()
+		if s then return s end
+		if S.RaidOn then return "Raid" elseif S.MatOn then return P("Materiais|Materials") elseif S.MastOn then return P("Maestria|Mastery") end
+	end
+	local CHIPS = {"Flame", "Ice", "Quake", "Light", "Dark", "String", "Rumble", "Magma", "Human: Buddha", "Sand", "Bird: Phoenix", "Dough"}
+	local R = {inRaid = false, last = 0, lastStart = 0, starting = false}
+	GM.raidState = R
+
+	local function raidDetector()
+		local det
+		pcall(function()
+			local s = GM.sea()
+			if s == 2 then det = workspace.Map.CircleIsland.RaidSummon.Button.Main.ClickDetector
+			elseif s == 3 then det = workspace.Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector end
+		end)
+		if det then return det end
+		for _, n in ipairs({"RaidSummon2", "RaidSummon"}) do
+			local m = workspace:FindFirstChild(n, true)
+			local d = m and m:FindFirstChildWhichIsA("ClickDetector", true)
+			if d then return d end
+		end
+	end
+	function GM.goRaidButton()
+		local det = raidDetector()
+		local part = det and det.Parent
+		if part and part:IsA("BasePart") then
+			GM.manual = true
+			GM.goTo(CFrame.new(part.Position + Vector3.new(0, 6, 0)))
+			GM.manual = false
+			return true
+		end
+		return false
+	end
+	function GM.startRaid()
+		if GM.sea() == 1 then toast("Raid", "A Raid existe só no 2º e no 3º mar.|Raids exist only in Sea 2 and Sea 3.", 4) return end
+		if S.RaidBuyChip then GM.invoke("RaidsNpc", "Select", S.RaidChip) end
+		task.wait(0.8)
+		local det = raidDetector()
+		if det and det.Parent then
+			local part, r = det.Parent, GM.root()
+			if r and part:IsA("BasePart") and (part.Position - r.Position).Magnitude > 45 then
+				GM.manual = true
+				GM.goTo(CFrame.new(part.Position + Vector3.new(0, 6, 0)))
+				GM.manual = false
+			end
+			if fireclickdetector then
+				pcall(fireclickdetector, det)
+				toast("Raid", safe(S.RaidChip) .. " ✔", 3)
+				return
+			end
+		end
+		toast("Raid", "Não achei o botão da Raid. Vá até a ilha.|Could not find the Raid button. Go to the island.", 4)
+	end
+	U.loop(0.15, function()
+		if not S.RaidOn then return end
+		local vis = false
+		pcall(function() vis = lp.PlayerGui.Main.Timer.Visible end)
+		if vis then
+			R.inRaid, R.last = true, tick()
+			if S.AutoEquip then GM.equip() end
+			local t = GM.nearest()
+			if t then GM.hoverTo(t.Position); GM.bring(t)
+			else
+				local best
+				pcall(function()
+					for _, c in ipairs(workspace._WorldOrigin.Locations:GetChildren()) do
+						local n = c.Name:match("^Island (%d+)")
+						if n and (not best or tonumber(n) > best.n) then best = {n = tonumber(n), c = c} end
+					end
+				end)
+				if best then GM.goTo(best.c:GetPivot() + Vector3.new(0, S.Height + 20, 0)) end
+			end
+		else
+			if R.inRaid and tick() - R.last > 3 then
+				R.inRaid = false
+				S.RaidCount = (S.RaidCount or 0) + 1
+				toast("Raid", "Raid concluída! Total: |Raid done! Total: " .. S.RaidCount, 4)
+				GM.webhook("🌀 Raid", P("Raid concluída. Total: |Raid done. Total: ") .. S.RaidCount, 5763719)
+			end
+			if S.RaidAutoStart and not R.starting and not R.inRaid and tick() - R.lastStart > 14 then
+				R.starting, R.lastStart = true, tick()
+				task.spawn(function() pcall(GM.startRaid); R.starting = false end)
+			end
+		end
+	end)
+
+	-- materiais
+	local MATS = {
+		["Mystic Droplet"] = {"Water Fighter"}, ["Fish Tail"] = {"Fishman Warrior", "Fishman Commando"}, ["Magma Ore"] = {"Military Soldier", "Military Spy"},
+		["Scrap Metal"] = {"Brute"}, ["Leather"] = {"Pirate", "Brute"}, ["Angel Wings"] = {"God's Guard", "Shanda"}, ["Vampire Fang"] = {"Vampire"},
+		["Gunpowder"] = {"Pistol Billionaire"}, ["Mini Tusk"] = {"Mythological Pirate"}, ["Conjured Cocoa"] = {"Chocolate Bar Battler", "Cocoa Warrior"},
+		["Dragon Scale"] = {"Dragon Crew Warrior", "Dragon Crew Archer"}, ["Demonic Wisp"] = {"Demonic Soul"},
+		["Bones"] = {"Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy"}, ["Ectoplasm"] = {"Ship Deckhand", "Ship Engineer", "Ship Steward", "Ship Officer"},
+	}
+	local MATNAMES = {}
+	for n in pairs(MATS) do MATNAMES[#MATNAMES + 1] = n end
+	table.sort(MATNAMES)
+	local function mobPos(name)
+		for _, e in ipairs(GM.seas[GM.sea()]) do if e.mob == name then return e.m end end
+	end
+	local matMsg = false
+	U.loop(0.05, function()
+		if not S.MatOn or S.AutoLevel then return end
+		local names, r = MATS[S.Material], GM.root()
+		if not names or not r then return end
+		if S.AutoEquip then GM.equip() end
+		local best, bd
+		for _, n in ipairs(names) do
+			local t = GM.nearest(n)
+			if t then
+				local d = (t.Position - r.Position).Magnitude
+				if not bd or d < bd then best, bd = t, d end
+			end
+		end
+		if best then matMsg = false; GM.hoverTo(best.Position); GM.bring(best)
+		else
+			for _, n in ipairs(names) do
+				local p = mobPos(n)
+				if p then GM.goTo(CFrame.new(p + Vector3.new(0, S.Height, 0))) return end
+			end
+			if not matMsg then matMsg = true; toast("Materiais|Materials", "Esses mobs não existem neste mar.|Those mobs are not in this sea.", 4) end
+		end
+	end)
+
+	-- maestria
+	local function equipType(tp)
+		local c = lp.Character
+		if not c then return nil end
+		local cur = c:FindFirstChildOfClass("Tool")
+		if cur and cur.ToolTip == tp then return cur end
+		local bp = lp:FindFirstChild("Backpack")
+		if bp then
+			for _, t in ipairs(bp:GetChildren()) do
+				if t:IsA("Tool") and t.ToolTip == tp then
+					local h = GM.hum()
+					if h then h:EquipTool(t) end
+					return t
+				end
+			end
+		end
+	end
+	U.loop(0.05, function()
+		if not S.MastOn or S.AutoLevel or not GM.root() then return end
+		local tool = equipType(S.MastWeapon)
+		local lv = tool and tool:FindFirstChild("Level")
+		if lv and lv.Value >= S.MastGoal then
+			S.MastOn = false; syncAll()
+			toast("Maestria|Mastery", "Meta atingida: |Goal reached: " .. S.MastGoal, 5)
+			return
+		end
+		local t = GM.nearest()
+		if t then GM.hoverTo(t.Position); GM.bring(t) end
+	end)
+	task.spawn(function()
+		while alive do
+			task.wait(math.max(S.ClickDelay, 20) / 1000)
+			if (S.RaidOn or S.MatOn or S.MastOn) and not GM.safeUp then
+				pcall(function() VU:CaptureController(); VU:ClickButton1(Vector2.new(900, 500)) end)
+			end
+		end
+	end)
+
+	-- build de status
+	local BUILDS = {Melee = {"Melee", "Defense"}, Fruit = {"Demon Fruit", "Defense"}, Sword = {"Sword", "Defense"}, Gun = {"Gun", "Defense"},
+		Hybrid = {"Melee", "Demon Fruit"}, Tank = {"Defense", "Melee"}}
+	U.loop(1.2, function()
+		if not S.BuildOn then return end
+		local b = BUILDS[S.Build]
+		if not b then return end
+		GM.invoke("AddPoint", b[1], S.BuildPts)
+		GM.invoke("AddPoint", b[2], math.max(1, math.floor(S.BuildPts / 2)))
+	end)
+
+	local sc = U.addPage("grind", "Grind", "✹")
+	section(sc, "Raid", "Escolhe o chip, inicia a raid e mata os mobs sozinho. Funciona no 2º e 3º mar.|Picks the chip, starts the raid and kills mobs. Works in Sea 2 and 3.")
+	local g = group(sc, "grind")
+	dropdown(g, "Chip", CHIPS, "RaidChip")
+	toggle(g, "Auto Raid", "RaidOn", nil, "Inicia, entra e mata os mobs da raid|Starts, enters and kills raid mobs")
+	toggle(g, "Iniciar automaticamente|Auto-start", "RaidAutoStart")
+	toggle(g, "Selecionar o chip antes de iniciar|Select the chip before starting", "RaidBuyChip")
+	button(g, "Iniciar a Raid agora|Start the Raid now", function() GM.startRaid() end, true)
+	button(g, "Ir até o botão da Raid|Go to the Raid button", function()
+		if not GM.goRaidButton() then toast("Raid", "Botão não encontrado neste mar.|Button not found in this sea.", 3) end
+	end)
+	info(g, "Estado|Status", function() return R.inRaid and P("Em raid|In raid") or "—" end)
+	info(g, "Raids concluídas|Raids completed", function() return tostring(S.RaidCount) end)
+	section(sc, "Farm de materiais|Material farm", "Caça os mobs que dropam o material escolhido.|Hunts the mobs that drop the chosen material.")
+	g = group(sc, "grind")
+	dropdown(g, "Material", MATNAMES, "Material")
+	toggle(g, "Farm de material|Material farm", "MatOn")
+	info(g, "Mobs alvo|Target mobs", function() local m = MATS[S.Material] return m and table.concat(m, ", ") or "—" end)
+	section(sc, "Maestria|Mastery", "Farma com a arma escolhida até a maestria desejada.|Farms with the chosen weapon until the mastery goal.")
+	g = group(sc, "grind")
+	dropdown(g, "Tipo de arma|Weapon type", {"Blox Fruit", "Sword", "Melee", "Gun"}, "MastWeapon")
+	slider(g, "Maestria alvo|Mastery goal", 50, 600, "MastGoal")
+	toggle(g, "Farm de maestria|Mastery farm", "MastOn")
+	section(sc, "Build de status|Stat build")
+	g = group(sc, "grind")
+	dropdown(g, "Build", {"Melee", "Fruit", "Sword", "Gun", "Hybrid", "Tank"}, "Build")
+	slider(g, "Pontos por vez|Points per tick", 1, 10, "BuildPts")
+	toggle(g, "Distribuir pontos automaticamente|Auto-distribute points", "BuildOn")
+end)
+
+U.run(function()
+	task.delay(9, function() if alive then toast("Celest Hub", "v1.1 · Códigos, Raid, Galeria ✦|v1.1 · Codes, Raid, Gallery ✦", 4) end end)
+end)
