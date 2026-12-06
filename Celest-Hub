@@ -12,7 +12,7 @@ local GuiService = game:GetService("GuiService")
 local CoreGui = game:GetService("CoreGui")
 local Stats = game:GetService("Stats")
 local TPS = game:GetService("TeleportService")
-local RepS = game:GetService("ReplicatedStorage")
+local RepS = game:GetService("RepS") or game:GetService("ReplicatedStorage")
 local VU = game:GetService("VirtualUser")
 local VIM = game:GetService("VirtualInputManager")
 local CS = game:GetService("CollectionService")
@@ -2461,588 +2461,975 @@ end)()
 end)()
 
 -- Pronto: o hub abre sozinho logo depois deste ponto (a Parte 1 chama U.boot).
--- ===== CELEST HUB · PARTE 3 de 4 (cole logo ABAIXO da Parte 2, no MESMO script) =====
-if not (U and U.addPage and U.defaults and GM and GM.redeemAll and THEMES and ORD) then
-	warn("[Celest Hub] Cole a Parte 3 DEPOIS da Parte 2, no mesmo script.")
+-- ===== CELEST HUB · PARTE 3 de 3 (Celest Plus) =====
+-- Cole no FIM do arquivo, logo DEPOIS da Parte 2, no MESMO script.
+if not (U and U.addPage and U.defaults and THEMES and THEME_ORDER and setTheme and fnt and syncs and ORD and repaints) then
+	warn("[Celest Plus] Cole a Parte 3 no FIM do script, depois da Parte 2.")
 	return
 end
 
 U.defaults({
-	CodesRetryHrs = 0, CodesUrl = "", CodesFetch = false,
-	RaidOn = false, RaidChip = "Flame", RaidAutoStart = true, RaidBuyChip = true, RaidCount = 0,
-	MatOn = false, Material = "Mystic Droplet", MastOn = false, MastWeapon = "Blox Fruit", MastGoal = 300,
-	BuildOn = false, Build = "Melee", BuildPts = 3,
-	FavThemes = {}, ThemeAuto = false, DayTheme = "Dawn", NightTheme = "Celeste",
-	GenHue = 230, GenSat = 60, GenMode = "Escuro", MixB = "", MixPct = 50,
+	Quality = "High", ThemeCycle = false, ThemeCycleSec = 60,
+	T3Side = true, T3Hud = false, T3Text = "CELEST HUB", T3Color = "Tema", T3Depth = 6, T3Size = 30, T3Pos = "Top", T3Tilt = true,
+	NeonOn = true, NeonMode = "Tema", NeonThick = 2, NeonSpeed = 50, AuroraOn = true, ShineOn = false,
+	PartOn = true, PartKind = "Estrelas", PartCount = 22, PartSpeed = 30, PartSize = 12, PartColor = "Tema",
+	BlurOn = false, BlurSize = 14, Trail = false,
+	TagOn = true, TagPreset = "Celest User", TagCustom = "", TagStyle = "Pill", TagColor = "Preset", TagSub = "Name", TagHeight = 25, TagScale = 100,
+	TagFloat = true, TagIcon = true, TagDist = 0, TagHideName = false,
+	SndPack = "Celest", SndNotify = true, SndClickId = "", SndNotifyId = "", MusicId = "", MusicVol = 50, MusicLoop = true, Playlist = "",
+	HudOn = false, HudFps = true, HudPing = true, HudClock = true, HudSession = false, HudMem = false, HudAlpha = 30, HudScale = 100,
+	AntiAfk = true, Notes = "", Remind = false, RemindMin = 20, PanicKey = "End", PanicSec = 8,
 })
-brandSub.Text = "Blox Fruits Edition • v1.1"
--- executa cada bloco protegido: se um falhar, os outros continuam
-U.run = function(f) local ok, e = pcall(f) if not ok then warn("[Celest Hub] " .. tostring(e)) end end
+U.X = {}
 
 ------------------------------------------------------------------
--- 1) 20 TEMAS NOVOS (total 32)
+-- A) NÚCLEO: cores, temas novos, fontes novas, qualidade
 ------------------------------------------------------------------
-U.run(function()
-	local list = {
-		{"Sakura", "#1a1017", "#20141c", "#291a24", "#3d2535", "#fff0f6", "#b88aa2", "#4a2c3e", "#1a0a12", "#ff8fc0", "#ffb3d6"},
-		{"Matcha", "#0f1510", "#131b14", "#19231b", "#28392b", "#eef8ea", "#86a27f", "#314635", "#0b140c", "#9be37a", "#d6f06a"},
-		{"Royal", "#0b0b1f", "#10102b", "#171740", "#26266b", "#ecebff", "#8785c9", "#2f2f78", "#090920", "#7c6cff", "#4fa2ff"},
-		{"Ember", "#150a07", "#1c0e0a", "#26130e", "#40221a", "#ffeee6", "#bf8f7e", "#522b20", "#140704", "#ff6a3d", "#ffb03d"},
-		{"Glacier", "#09141c", "#0d1b25", "#12242f", "#1e3a4b", "#e8f7ff", "#7fb0c8", "#28485c", "#07121a", "#5ad1ff", "#9ee7ff"},
-		{"Mocha", "#17110e", "#1d1612", "#261c17", "#3b2c24", "#f6ece3", "#b39a86", "#4a372c", "#150d09", "#d4a373", "#e9c9a0"},
-		{"Neon", "#0a0a12", "#0f0f1b", "#151526", "#26264a", "#ffffff", "#8a8ab8", "#2e2e5a", "#07070f", "#39ff9c", "#00d9ff"},
-		{"Void", "#000000", "#060608", "#0c0c10", "#1a1a22", "#ececf4", "#6e6e86", "#25252f", "#000000", "#a78bfa", "#22d3ee"},
-		{"Cherry", "#17090d", "#1e0d12", "#281218", "#43202a", "#ffeef2", "#c08a98", "#542533", "#14060a", "#ff4d6d", "#ff8fa3"},
-		{"Peacock", "#051416", "#081b1e", "#0d2528", "#164247", "#e3fbfb", "#72a9ad", "#1f5359", "#041214", "#00d4c8", "#3b82f6"},
-		{"Twilight", "#120d24", "#181030", "#20173f", "#342666", "#f0ecff", "#9a90c8", "#40308a", "#0f0a20", "#ff9a3c", "#8f6cff"},
-		{"Mono", "#0f0f0f", "#151515", "#1c1c1c", "#2b2b2b", "#fafafa", "#888888", "#383838", "#0a0a0a", "#f5f5f5", "#a3a3a3"},
-		{"Blood", "#0d0000", "#150303", "#1f0707", "#381010", "#ffeaea", "#b07070", "#4a1515", "#0a0000", "#e60000", "#ff5a36"},
-		{"Abyss", "#040a14", "#07101e", "#0c192d", "#15294a", "#e3efff", "#6f89b5", "#1e3a68", "#030812", "#3b82f6", "#06b6d4"},
-		{"Toxic", "#0a1405", "#0f1c08", "#162a0d", "#264616", "#efffdc", "#86ae60", "#305a1a", "#081004", "#a3ff00", "#2bd600"},
-		{"Plum", "#170a1c", "#1e0f24", "#28142f", "#43224d", "#fbeaff", "#b48ac0", "#55296a", "#12071a", "#d946ef", "#8b5cf6"},
-		{"Lilac", "#f6f0ff", "#e9defb", "#ffffff", "#d9cbf0", "#24123d", "#7d6a9e", "#cdbfe6", "#ffffff", "#8b5cf6", "#ec4899"},
-		{"Peach", "#fff4ec", "#ffe5d4", "#ffffff", "#f2cdb4", "#3a1d0e", "#a07258", "#e8c9b2", "#ffffff", "#ff7a45", "#ff4d8d"},
-		{"Cloud", "#f3f6fb", "#e3e9f4", "#ffffff", "#d3dcec", "#14213d", "#66779a", "#c7d2e6", "#ffffff", "#2563eb", "#06b6d4"},
-		{"Latte", "#f2f8ee", "#e0eed8", "#ffffff", "#cfe2c3", "#1a2e12", "#6a8a5a", "#c4d9b6", "#ffffff", "#5aa02c", "#a3c936"},
+;(function()
+	local X, S, T = U.X, U.S, U.T
+	local white = Color3.new(1, 1, 1)
+	function X.cnt(f) local n = (f:GetAttribute("n") or 0) + 1 f:SetAttribute("n", n) return n end
+	X.PC = {Branco = white, Dourado = Color3.fromRGB(255, 210, 90), Rosa = Color3.fromRGB(255, 130, 200), Ciano = Color3.fromRGB(110, 230, 255),
+		Verde = Color3.fromRGB(110, 255, 160), ["Lilás"] = Color3.fromRGB(190, 150, 255)}
+	X.MODE_OPTS = {{"Tema", "Tema|Theme"}, {"Arco-íris", "Arco-íris|Rainbow"}, {"Branco", "Branco|White"}, {"Dourado", "Dourado|Gold"},
+		{"Rosa", "Rosa|Pink"}, {"Ciano", "Ciano|Cyan"}, {"Verde", "Verde|Green"}, {"Lilás", "Lilás|Lilac"}}
+	do
+		local k = {}
+		for i = 0, 6 do k[#k + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((i % 6) / 6, 0.65, 1)) end
+		X.RAINBOW = ColorSequence.new(k)
+	end
+	function X.seq(mode)
+		if mode == "Tema" then
+			return ColorSequence.new({ColorSequenceKeypoint.new(0, T.acc), ColorSequenceKeypoint.new(0.5, T.acc2), ColorSequenceKeypoint.new(1, T.acc)})
+		elseif mode == "Arco-íris" then return X.RAINBOW end
+		return ColorSequence.new(X.PC[mode] or white)
+	end
+	function X.col(mode, off)
+		off = off or 0
+		if mode == "Tema" then return T.acc:Lerp(T.acc2, off % 1)
+		elseif mode == "Arco-íris" then return Color3.fromHSV((tick() * 0.12 + off) % 1, 0.6, 1) end
+		return X.PC[mode] or white
+	end
+
+	-- temas novos
+	local NEW = {
+		{"Sakura", "#170c12", "#1d1017", "#27131d", "#472234", "#ffeaf2", "#bf8aa1", "#552a40", "#16080e", "#ff8fb8", "#ffc2d9"},
+		{"Midnight", "#06070d", "#090b14", "#0e111d", "#1a2036", "#e6e9f5", "#7a84a6", "#222a45", "#05060b", "#6c8cff", "#8d6cff"},
+		{"Abyss", "#04100f", "#071816", "#0b2220", "#134039", "#e0fffa", "#6fb3a8", "#1a4d45", "#030d0c", "#2de2d0", "#2fa0ff"},
+		{"Crimson", "#13070a", "#1a0a0e", "#240d13", "#431923", "#ffe9ec", "#b87982", "#51202b", "#0f0507", "#ff3b5c", "#ff7a45"},
+		{"Royal", "#0f0a1c", "#150f26", "#1c1433", "#322354", "#f3eeff", "#9a8cc4", "#3b2a63", "#0c0817", "#9b6bff", "#ffd36b"},
+		{"Frost", "#0b1318", "#0f1a21", "#14232c", "#213a47", "#eaf8ff", "#85aebf", "#2a4655", "#091016", "#9fe7ff", "#c8d8ff"},
+		{"Matrix", "#020a04", "#051108", "#08190c", "#10351b", "#d9ffe5", "#5fa174", "#154224", "#010603", "#2cff6a", "#a6ff3b"},
+		{"Sunset", "#180c10", "#1f1015", "#2a1519", "#4a2326", "#fff0e6", "#c4917f", "#5a2d2d", "#140a0a", "#ff8a4c", "#ff4f8b"},
+		{"Ocean", "#06121c", "#091a28", "#0d2335", "#173a56", "#e4f4ff", "#78a9cc", "#1f4a6b", "#050f17", "#2ea8ff", "#3ee0c8"},
+		{"Neon", "#08060f", "#0d0a18", "#140f26", "#2a1d4d", "#f2eaff", "#9a85c9", "#33265e", "#07050d", "#ff2fd1", "#2fe6ff"},
+		{"Gold", "#14110a", "#1a160d", "#241e12", "#43371c", "#fff6dc", "#bfa970", "#52431f", "#100d06", "#ffd24a", "#ffa63a"},
+		{"Obsidian", "#0a0a0a", "#0f0f0f", "#151515", "#262626", "#f0f0f0", "#8a8a8a", "#303030", "#080808", "#ffffff", "#b0b0b0"},
+		{"Toxic", "#0b1007", "#10170a", "#17200e", "#2b3a17", "#f2ffd9", "#9ab36a", "#38491d", "#090d05", "#b6ff2e", "#ffe92e"},
+		{"Cloud", "#f3f6fb", "#e7ecf5", "#ffffff", "#d5ddeb", "#1d2433", "#667391", "#c5cfe3", "#ffffff", "#3d7bff", "#7a5cff"},
+		{"Candy", "#fff1f6", "#ffe3ee", "#ffffff", "#f6c9da", "#3a1c2a", "#9a6a80", "#efc0d3", "#ffffff", "#ff5fa2", "#8b6bff"},
 	}
-	for _, e in ipairs(list) do
-		if not THEMES[e[1]] then
-			THEMES[e[1]] = Th(e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], e[10], e[11])
-			THEME_ORDER[#THEME_ORDER + 1] = e[1]
-		end
+	X.themes = {}
+	for _, n in ipairs(THEME_ORDER) do X.themes[#X.themes + 1] = n end
+	for _, t in ipairs(NEW) do
+		THEMES[t[1]] = Th(table.unpack(t, 2))
+		X.themes[#X.themes + 1] = t[1]
 	end
-end)
 
-------------------------------------------------------------------
--- 2) MAIS FONTES
-------------------------------------------------------------------
-U.run(function()
-	local extra = {
-		{"Gotham", "Gotham", "GothamBold"}, {"SourceSans", "SourceSans", "SourceSansBold"}, {"Roboto", "Roboto"}, {"Condensed", "RobotoCondensed"},
-		{"RobotoMono", "RobotoMono"}, {"Ubuntu", "Ubuntu"}, {"Oswald", "Oswald"}, {"Jura", "Jura"}, {"Michroma", "Michroma"}, {"Bangers", "Bangers"},
-		{"Fredoka", "FredokaOne"}, {"Garamond", "Garamond"}, {"Bodoni", "Bodoni"}, {"Fondamento", "Fondamento"}, {"Antique", "Antique"},
-		{"Fantasy", "Fantasy"}, {"Typewriter", "SpecialElite"}, {"Creepster", "Creepster"}, {"Indie", "IndieFlower"}, {"Patrick", "PatrickHand"},
-		{"Kalam", "Kalam"}, {"Cartoon", "Cartoon"}, {"Lucky", "LuckiestGuy"}, {"Sarpanch", "Sarpanch"}, {"Titillium", "TitilliumWeb"},
-		{"Josefin", "JosefinSans"}, {"Amatic", "AmaticSC"}, {"Denk", "DenkOne"}, {"Marker", "PermanentMarker"}, {"Arial", "Arial", "ArialBold"}, {"Gothic", "GrenzeGotisch"},
+	-- fontes novas
+	for _, f in ipairs({{"Bangers", "Bangers"}, {"Cartoon", "Cartoon"}, {"Fantasy", "Fantasy"}, {"Creepster", "Creepster"}, {"Typewriter", "SpecialElite"},
+		{"Antique", "Antique"}, {"Bodoni", "Bodoni"}, {"Garamond", "Garamond"}, {"Oswald", "Oswald"}, {"Jura", "Jura"}, {"Techno", "Michroma"}, {"Ubuntu", "Ubuntu"},
+		{"Roboto", "Roboto"}, {"RoboMono", "RobotoMono"}, {"Handwrite", "IndieFlower"}, {"Marker", "PermanentMarker"}, {"Luckiest", "LuckiestGuy"},
+		{"Amatic", "AmaticSC"}, {"Josefin", "JosefinSans"}, {"Titillium", "TitilliumWeb"}, {"Sarpanch", "Sarpanch"}, {"Patrick", "PatrickHand"},
+		{"Fredoka", "FredokaOne"}, {"Arial", "Arial", "ArialBold"}, {"Gotham", "Gotham", "GothamBold"}, {"Source", "SourceSans", "SourceSansBold"},
+		{"Cinematic", "GothamBlack", "GothamBlack"}}) do
+		addFont(f[1], f[2], f[3])
+	end
+
+	-- presets de qualidade
+	local QP = {
+		Low = {Stars = false, Shooting = false, Nebula = false, Constellation = false, Runes = false, ClickSparks = false, GlowPulse = false,
+			NeonOn = false, AuroraOn = false, ShineOn = false, PartOn = false, Trail = false, BlurOn = false},
+		Medium = {Stars = true, Shooting = false, Nebula = false, Constellation = true, Runes = false, ClickSparks = true, GlowPulse = false,
+			NeonOn = true, AuroraOn = false, ShineOn = false, PartOn = true, PartCount = 12, Trail = false, BlurOn = false},
+		High = {Stars = true, Shooting = true, Nebula = true, Constellation = true, Runes = true, ClickSparks = true, GlowPulse = true,
+			NeonOn = true, AuroraOn = true, ShineOn = false, PartOn = true, PartCount = 22, Trail = false},
+		Ultra = {Stars = true, Shooting = true, Nebula = true, Constellation = true, Runes = true, ClickSparks = true, GlowPulse = true,
+			NeonOn = true, AuroraOn = true, ShineOn = true, PartOn = true, PartCount = 40, Trail = true},
 	}
-	for _, e in ipairs(extra) do
-		if not FONTS[e[1]] then addFont(e[1], e[2], e[3]) end
-		if FONTS[e[1]] then
-			local have = false
-			for _, k in ipairs(FONT_LIST) do if k == e[1] then have = true break end end
-			if not have then FONT_LIST[#FONT_LIST + 1] = e[1] end
-		end
+	function X.quality(v)
+		for k, val in pairs(QP[v] or {}) do S[k] = val end
+		U.syncAll()
+		toast("Qualidade|Quality", tostring(v), 2)
 	end
-end)
+end)()
 
 ------------------------------------------------------------------
--- 3) GALERIA: temas, favoritos, tema do dia, gerador de paleta, misturador, fontes
+-- B) PÁGINA ESTILO+
 ------------------------------------------------------------------
-U.run(function()
-	ORD.gallery = 10.5
-	if S.Theme == "Misturado" and not THEMES.Misturado then S.Theme = "Celeste" end
-	local function genTheme()
-		local h, s = S.GenHue / 360, S.GenSat / 100
-		local h2 = (h + 0.12) % 1
-		local function hx(hh, ss, vv) return "#" .. Color3.fromHSV(hh, math.clamp(ss, 0, 1), math.clamp(vv, 0, 1)):ToHex() end
-		if S.GenMode == "Escuro" then
-			THEMES.Gerado = Th(hx(h, s * 0.6, 0.07), hx(h, s * 0.55, 0.10), hx(h, s * 0.5, 0.15), hx(h, s * 0.45, 0.26), hx(h, 0.05, 0.97), hx(h, s * 0.35, 0.72),
-				hx(h, s * 0.5, 0.34), hx(h, s * 0.6, 0.06), hx(h, s, 1), hx(h2, s * 0.8, 1))
-		else
-			THEMES.Gerado = Th(hx(h, s * 0.06, 0.98), hx(h, s * 0.12, 0.92), "#ffffff", hx(h, s * 0.2, 0.85), hx(h, 0.55, 0.18), hx(h, 0.25, 0.46),
-				hx(h, s * 0.2, 0.80), "#ffffff", hx(h, s, 0.88), hx(h2, s * 0.8, 0.90))
-		end
-	end
-	genTheme()
-	local sc = U.addPage("gallery", "Galeria|Gallery", "❖")
-	local cardStrokes, fstroke = {}, {}
-	local function mkGrid(cw, ch)
-		return new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = ord(sc), Parent = sc},
-			{new("UIGridLayout", {CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder})})
-	end
-	local favGrid
-	local function rebuildFavs()
-		for _, c in ipairs(favGrid:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
-		local names = {}
-		for n, v in pairs(S.FavThemes) do if v and THEMES[n] then names[#names + 1] = n end end
-		table.sort(names)
-		for _, n in ipairs(names) do
-			local th = THEMES[n]
-			local b = new("TextButton", {BackgroundColor3 = H(th.card), Text = "★ " .. n, TextSize = 11, TextColor3 = H(th.acc), Font = Enum.Font.GothamBold, AutoButtonColor = false, Parent = favGrid}, {corner(7)})
-			new("UIStroke", {Color = H(th.acc), Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b})
-			b.MouseButton1Click:Connect(function() U.sfx("click"); S.UseCustom = false; setTheme(n) end)
-		end
-	end
-	local function themeCard(grid, name)
+;(function()
+	local X, S = U.X, U.S
+	local new, bind, stroke = U.new, U.bind, U.stroke
+	local white = Color3.new(1, 1, 1)
+	local function hex(h) return Color3.fromHex(h) end
+	ORD.studio, ORD.tags, ORD.sounds, ORD.tools = 11.2, 11.4, 11.6, 11.8
+	local sc = U.addPage("studio", "Estilo+|Style+", "❖")
+
+	U.section(sc, "Temas+|Themes+", "Toque num tema para aplicar.|Tap a theme to apply it.")
+	local grid = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = X.cnt(sc), Parent = sc},
+		{new("UIGridLayout", {CellSize = UDim2.fromOffset(98, 46), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder})})
+	local strokes = {}
+	local function mark() for n, s in pairs(strokes) do s.Enabled = (S.Theme == n and not S.UseCustom) end end
+	X.mark = mark
+	for i, name in ipairs(X.themes) do
 		local th = THEMES[name]
-		local b = new("TextButton", {BackgroundColor3 = H(th.bg), Text = "", AutoButtonColor = false, Parent = grid}, {corner(7)})
+		local b = new("TextButton", {BackgroundColor3 = hex(th.bg), Text = "", AutoButtonColor = false, LayoutOrder = i, Parent = grid}, {U.corner(7)})
 		new("Frame", {Size = UDim2.new(1, -14, 0, 8), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = white, BorderSizePixel = 0, Parent = b},
-			{corner(4), new("UIGradient", {Color = ColorSequence.new(H(th.acc), H(th.acc2))})})
-		new("Frame", {Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 19), BackgroundColor3 = H(th.card), BorderSizePixel = 0, Parent = b}, {corner(3)})
-		new("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 27), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = H(th.text), Parent = b})
-		cardStrokes[name] = new("UIStroke", {Color = H(th.acc), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = (S.Theme == name), Parent = b})
-		local star = new("TextButton", {Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -1, 0, 24), BackgroundTransparency = 1,
-			Text = S.FavThemes[name] and "★" or "☆", TextSize = 14, TextColor3 = H(th.acc), Font = Enum.Font.GothamBold, AutoButtonColor = false, ZIndex = 3, Parent = b})
-		star.MouseButton1Click:Connect(function()
-			S.FavThemes[name] = (not S.FavThemes[name]) or nil
-			star.Text = S.FavThemes[name] and "★" or "☆"
-			rebuildFavs()
-		end)
-		b.MouseButton1Click:Connect(function() U.sfx("click"); S.UseCustom = false; setTheme(name) end)
+			{U.corner(4), new("UIGradient", {Color = ColorSequence.new(hex(th.acc), hex(th.acc2))})})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 19), BackgroundColor3 = hex(th.card), BorderSizePixel = 0, Parent = b}, {U.corner(3)})
+		new("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 27), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamBold,
+			TextSize = 10, TextColor3 = hex(th.text), Parent = b})
+		strokes[name] = new("UIStroke", {Color = hex(th.acc), Thickness = 2, Enabled = false, Parent = b})
+		b.MouseButton1Click:Connect(function() U.sfx("click") S.UseCustom = false setTheme(name) mark() U.syncAll() end)
 	end
-	section(sc, "Favoritos|Favorites", "Toque na ☆ de um tema para fixá-lo aqui.|Tap the ☆ on a theme to pin it here.")
-	favGrid = mkGrid(98, 30)
-	rebuildFavs()
-	section(sc, "Todos os temas|All themes")
-	local grid = mkGrid(98, 46)
-	for _, name in ipairs(THEME_ORDER) do themeCard(grid, name) end
-
-	local g = group(sc, "gallery")
-	section(sc, "Atalhos de tema|Theme shortcuts")
-	g = group(sc, "gallery")
-	button(g, "Tema aleatório|Random theme", function()
-		local pool = {}
-		for _, n in ipairs(THEME_ORDER) do if n ~= S.Theme then pool[#pool + 1] = n end end
-		S.UseCustom = false
-		setTheme(pool[math.random(#pool)])
-	end, true)
-	button(g, "Tema do dia|Theme of the day", function()
-		S.UseCustom = false
-		local n = THEME_ORDER[(math.floor(os.time() / 86400) % #THEME_ORDER) + 1]
-		setTheme(n)
-		toast("Tema|Theme", safe(n), 2)
-	end)
-	local lastPeriod
-	local function applyPeriod(force)
-		if not S.ThemeAuto then return end
-		local h = tonumber(os.date("%H")) or 12
-		local p = (h >= 19 or h < 7) and "n" or "d"
-		if p == lastPeriod and not force then return end
-		lastPeriod = p
-		local name = (p == "n") and S.NightTheme or S.DayTheme
-		if THEMES[name] then S.UseCustom = false; setTheme(name) end
-	end
-	toggle(g, "Trocar tema entre dia e noite|Switch theme between day and night", "ThemeAuto", function() applyPeriod(true) end, "Noite: 19h às 7h|Night: 7pm to 7am")
-	dropdown(g, "Tema do dia|Day theme", THEME_ORDER, "DayTheme", function() lastPeriod = nil; applyPeriod(true) end)
-	dropdown(g, "Tema da noite|Night theme", THEME_ORDER, "NightTheme", function() lastPeriod = nil; applyPeriod(true) end)
-	U.loop(30, function() applyPeriod(false) end)
-
-	section(sc, "Gerador de paleta|Palette generator", "Cria um tema inteiro a partir de uma cor base.|Builds a whole theme from a base color.")
-	g = group(sc, "gallery")
-	local pr = mkRow(g, 28, "preview", true)
-	local pbar = new("Frame", {Size = UDim2.new(1, -24, 0, 12), Position = UDim2.fromOffset(12, 8), BackgroundColor3 = white, BorderSizePixel = 0, Parent = pr}, {corner(6)})
-	local pgr = new("UIGradient", {Parent = pbar})
-	local function prev() pgr.Color = ColorSequence.new(H(THEMES.Gerado.acc), H(THEMES.Gerado.acc2)) end
-	prev()
-	slider(g, "Matiz (cor base)|Hue (base color)", 0, 360, "GenHue", function() genTheme(); prev() end, "°")
-	slider(g, "Saturação|Saturation", 10, 100, "GenSat", function() genTheme(); prev() end, "%")
-	dropdown(g, "Modo|Mode", {{"Escuro", "Escuro|Dark"}, {"Claro", "Claro|Light"}}, "GenMode", function() genTheme(); prev() end)
-	button(g, "Gerar e aplicar|Generate and apply", function() genTheme(); prev(); S.UseCustom = false; setTheme("Gerado") end, true)
-	button(g, "Paleta aleatória|Random palette", function()
-		S.GenHue, S.GenSat = math.random(0, 360), math.random(45, 95)
-		syncAll(); genTheme(); prev(); S.UseCustom = false; setTheme("Gerado")
+	syncs[#syncs + 1] = mark
+	mark()
+	local g = U.group(sc, "studio")
+	U.toggle(g, "Ciclo automático de temas|Auto theme cycle", "ThemeCycle")
+	U.slider(g, "Trocar a cada|Switch every", 10, 300, "ThemeCycleSec", nil, " s")
+	local lastCyc, idx = tick(), 1
+	U.loop(1, function()
+		if S.ThemeCycle and tick() - lastCyc >= S.ThemeCycleSec then
+			lastCyc = tick()
+			idx = idx % #X.themes + 1
+			S.UseCustom = false
+			setTheme(X.themes[idx])
+			mark()
+		end
 	end)
 
-	section(sc, "Misturador de temas|Theme mixer", "Mistura o tema atual com outro.|Blends the current theme with another.")
-	g = group(sc, "gallery")
-	input(g, "Misturar com (nome do tema)|Mix with (theme name)", "ex: Neon|e.g. Neon", function(t) S.MixB = t; toast("Tema|Theme", safe(t), 1.5) end)
-	info(g, "Segundo tema|Second theme", function() return S.MixB ~= "" and S.MixB or "—" end)
-	slider(g, "Quantidade do segundo|Amount of the second", 0, 100, "MixPct", nil, "%")
-	button(g, "Misturar e aplicar|Mix and apply", function()
-		local q, bn = S.MixB:lower():gsub("%s", ""), nil
-		for n in pairs(THEMES) do if n:lower() == q then bn = n end end
-		if not bn then toast("Tema|Theme", "Tema não encontrado.|Theme not found.", 2.5) return end
-		local a, b, p, out = THEMES[S.Theme] or THEMES.Celeste, THEMES[bn], S.MixPct / 100, {}
-		for k, v in pairs(a) do out[k] = "#" .. H(v):Lerp(H(b[k]), p):ToHex() end
-		THEMES.Misturado = out
-		S.UseCustom = false
-		setTheme("Misturado")
-	end, true)
+	U.section(sc, "Fontes+|Fonts+")
+	g = U.group(sc, "studio")
+	local fnames = {}
+	for k in pairs(FONTS) do fnames[#fnames + 1] = k end
+	table.sort(fnames)
+	U.dropdown(g, "Fonte do painel|Panel font", fnames, "Font", function() applyFont() end)
+	local demo = U.para(g, "Aa Bb Cc  ✦  0123456789")
+	demo.TextSize = 14
 
-	section(sc, "Fontes|Fonts")
-	local fg = mkGrid(98, 34)
-	for _, key in ipairs(FONT_LIST) do
-		local b = new("TextButton", {Text = "Aa  " .. key, TextSize = 12, Font = FONTS[key][1], TextTruncate = AT, AutoButtonColor = false, Parent = fg}, {corner(7)})
-		bind(b, "BackgroundColor3", "card"); bind(b, "TextColor3", "text")
-		fstroke[key] = new("UIStroke", {Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = (S.Font == key), Parent = b})
-		bind(fstroke[key], "Color", "acc")
-		b.MouseButton1Click:Connect(function()
-			U.sfx("click")
-			S.Font = key
-			applyFont(); syncAll()
-			for k, s in pairs(fstroke) do s.Enabled = (k == key) end
-		end)
-	end
-	g = group(sc, "gallery")
-	info(g, "Temas disponíveis|Available themes", function() return tostring(#THEME_ORDER) end)
-	info(g, "Fontes disponíveis|Available fonts", function() return tostring(#FONT_LIST) end)
-	U.loop(0.6, function()
-		for n, s in pairs(cardStrokes) do s.Enabled = (S.Theme == n) end
-		for k, s in pairs(fstroke) do s.Enabled = (S.Font == k) end
-	end)
-end)
+	U.section(sc, "Título 3D|3D title", "Texto com profundidade que acompanha o dedo ou o mouse.|Text with depth that follows your finger or mouse.")
+	g = U.group(sc, "studio")
+	U.toggle(g, "3D na barra lateral|3D in the sidebar", "T3Side", function() X.t3dirty = true end)
+	U.toggle(g, "Título 3D na tela (HUD)|3D title on screen (HUD)", "T3Hud", function() X.t3dirty = true end)
+	U.input(g, "Texto do título|Title text", "CELEST HUB", function(t) S.T3Text = t:sub(1, 22):upper() X.t3dirty = true end)
+	U.slider(g, "Profundidade 3D|3D depth", 2, 14, "T3Depth", function() X.t3dirty = true end)
+	U.slider(g, "Tamanho (HUD)|Size (HUD)", 18, 56, "T3Size", function() X.t3dirty = true end)
+	U.dropdown(g, "Cor do título|Title color", X.MODE_OPTS, "T3Color")
+	U.dropdown(g, "Posição do HUD|HUD position", {{"Top", "Topo|Top"}, {"Mid", "Meio|Middle"}, {"Bottom", "Base|Bottom"}}, "T3Pos", function() X.t3dirty = true end)
+	U.toggle(g, "Inclinar com o dedo/mouse|Tilt with finger/mouse", "T3Tilt")
+
+	U.section(sc, "Painel mais bonito|Prettier panel")
+	g = U.group(sc, "studio")
+	U.dropdown(g, "Qualidade da interface|UI quality", {{"Low", "Baixa|Low"}, {"Medium", "Média|Medium"}, {"High", "Alta|High"}, {"Ultra", "Ultra"}}, "Quality", function(v) X.quality(v) end)
+	U.toggle(g, "Borda neon animada|Animated neon border", "NeonOn")
+	U.slider(g, "Espessura da borda|Border thickness", 1, 6, "NeonThick")
+	U.slider(g, "Velocidade da borda|Border speed", 0, 200, "NeonSpeed")
+	U.dropdown(g, "Cor da borda|Border color", X.MODE_OPTS, "NeonMode")
+	U.toggle(g, "Faixas de aurora no fundo|Aurora ribbons", "AuroraOn")
+	U.toggle(g, "Brilho que varre o painel|Sweeping shine", "ShineOn")
+	U.toggle(g, "Rastro de brilho no toque|Touch sparkle trail", "Trail")
+	U.toggle(g, "Desfocar o jogo ao abrir|Blur game when open", "BlurOn")
+	U.slider(g, "Intensidade do desfoque|Blur amount", 2, 30, "BlurSize")
+
+	U.section(sc, "Partículas|Particles")
+	g = U.group(sc, "studio")
+	U.toggle(g, "Partículas no painel|Panel particles", "PartOn")
+	U.dropdown(g, "Tipo|Type", {{"Estrelas", "Estrelas|Stars"}, {"Neve", "Neve|Snow"}, {"Pétalas", "Pétalas|Petals"}, {"Brasas", "Brasas|Embers"},
+		{"Bolhas", "Bolhas|Bubbles"}, {"Vagalumes", "Vagalumes|Fireflies"}, {"Corações", "Corações|Hearts"}}, "PartKind")
+	U.slider(g, "Quantidade|Amount", 4, 60, "PartCount")
+	U.slider(g, "Velocidade|Speed", 5, 120, "PartSpeed")
+	U.slider(g, "Tamanho|Size", 6, 30, "PartSize")
+	U.dropdown(g, "Cor|Color", X.MODE_OPTS, "PartColor")
+end)()
 
 ------------------------------------------------------------------
--- 4) CÓDIGOS v2: resgate automático
+-- C) EFEITOS VISUAIS (borda, aurora, brilho, partículas, desfoque, rastro)
 ------------------------------------------------------------------
-U.run(function()
-	ORD.codes = 3.2
-	local CF = "CelestHub_codes.json"
-	local st = {done = {}, bad = {}, raw = {}}
-	pcall(function()
-		if isfile and isfile(CF) then
-			local d = HS:JSONDecode(readfile(CF))
-			if type(d) == "table" then st.done, st.bad, st.raw = d.done or {}, d.bad or {}, d.raw or {} end
-		end
-	end)
-	local function save() pcall(function() writefile(CF, HS:JSONEncode(st)) end) end
-	local function cnt(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
-	GM.codeState, GM.codesBusy, GM.codeProgress = st, false, ""
-	GM.redeeming = true -- bloqueia a versão antiga da Parte 2 (a nova assume o resgate)
+;(function()
+	local X, S, T = U.X, U.S, U.T
+	local new = U.new
+	local white = Color3.new(1, 1, 1)
 
-	local function classify(res)
-		local s = tostring(res or ""):lower()
-		if s == "" or s == "nil" then return "none" end
-		if s:find("wait") or s:find("cooldown") or s:find("too fast") then return "retry" end
-		if s:find("already") or s:find("used") then return "used" end
-		if s:find("invalid") or s:find("expired") or s:find("not found") or s:find("wrong") or s:find("doesn") then return "bad" end
-		if s:find("success") or s:find("reward") or s:find("redeem") or s:find("congrat") then return "ok" end
-		return "unknown"
+	local nStroke = new("UIStroke", {Thickness = 2, Color = white, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false, Parent = main})
+	local nGrad = new("UIGradient", {Parent = nStroke})
+
+	local aur = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0, Parent = root})
+	local ribs = {}
+	for i = 1, 3 do
+		local f = new("Frame", {Size = UDim2.new(1.4, 0, 0, 60 + i * 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.22 * i),
+			BackgroundColor3 = white, BorderSizePixel = 0, Rotation = -14 + i * 9, ZIndex = 0, Parent = aur})
+		local gr = new("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.92), NumberSequenceKeypoint.new(1, 1)}), Parent = f})
+		ribs[i] = {f = f, gr = gr, ph = i * 2.3, rot = -14 + i * 9, base = 0.22 * i}
 	end
-	function GM.redeemOne(code)
-		code = tostring(code):gsub("%s", "")
-		if code == "" or st.done[code] or st.bad[code] then return "skip" end
-		local rem = RepS:FindFirstChild("Remotes")
-		local rd = rem and rem:FindFirstChild("Redeem")
-		if not rd then GM.logCode(code .. " → remote?") return "none" end
-		local ok, res = pcall(function() return rd:InvokeServer(code) end)
-		local kind = ok and classify(res) or "none"
-		st.raw[code] = string.sub(ok and tostring(res) or "erro", 1, 40)
-		if kind == "ok" or kind == "used" or kind == "unknown" then st.done[code] = kind
-		elseif kind == "bad" then st.bad[code] = true end
-		save()
-		GM.logCode(code .. " → " .. st.raw[code])
-		if GM.refreshCodes then GM.refreshCodes() end
-		return kind
-	end
-	function GM.redeemAll()
-		if GM.codesBusy then return end
-		GM.codesBusy = true
-		task.spawn(function()
-			local todo = {}
-			for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then todo[#todo + 1] = c end end
-			if #todo == 0 then
-				toast("Códigos|Codes", "Nada novo para resgatar.|Nothing new to redeem.", 3)
-				GM.codesBusy = false
-				return
-			end
-			toast("Códigos|Codes", "Resgatando " .. #todo .. "...|Redeeming " .. #todo .. "...", 2.5)
-			local n, silent = {ok = 0, used = 0, bad = 0}, 0
-			for i, c in ipairs(todo) do
-				if not alive then break end
-				GM.codeProgress = i .. "/" .. #todo
-				local k = GM.redeemOne(c)
-				if k == "ok" or k == "unknown" then n.ok = n.ok + 1 elseif k == "used" then n.used = n.used + 1 elseif k == "bad" then n.bad = n.bad + 1 end
-				if k == "none" then
-					silent = silent + 1
-					if silent >= 3 then toast("Códigos|Codes", "O jogo não respondeu. Tente de novo mais tarde.|The game did not answer. Try again later.", 4) break end
-				else silent = 0 end
-				task.wait(1.6)
-			end
-			GM.codeProgress = ""
-			toast("Códigos|Codes", "✔ " .. n.ok .. "  •  " .. P("já usados|already used") .. " " .. n.used .. "  •  ✘ " .. n.bad, 5)
-			GM.webhook("🎁 " .. P("Códigos|Codes"), "✔ " .. n.ok .. " / " .. P("já usados|already used") .. " " .. n.used .. " / ✘ " .. n.bad, 5763719)
-			if GM.refreshCodes then GM.refreshCodes() end
-			GM.codesBusy = false
-		end)
-	end
-	function GM.addCode(c)
-		c = tostring(c):gsub("%s", "")
-		if c == "" then return end
-		local have = false
-		for _, x in ipairs(GM.Codes) do if x == c then have = true end end
-		if not have then GM.Codes[#GM.Codes + 1] = c end
-		task.spawn(function() GM.redeemOne(c) end)
-		if GM.refreshCodes then GM.refreshCodes() end
-	end
-	function GM.fetchCodes()
-		if S.CodesUrl == "" then toast("Códigos|Codes", "Defina a URL da lista primeiro.|Set the list URL first.", 3) return 0 end
-		local ok, body = pcall(function() return game:HttpGet(S.CodesUrl) end)
-		if not ok or type(body) ~= "string" then toast("Códigos|Codes", "Não consegui baixar a lista.|Could not download the list.", 3) return 0 end
-		if #body > 8000 then toast("Códigos|Codes", "Isso não parece uma lista de códigos.|That does not look like a code list.", 4) return 0 end
-		local have, added = {}, 0
-		for _, c in ipairs(GM.Codes) do have[c] = true end
-		for tok in body:gmatch("[%w_%-]+") do
-			if #tok >= 4 and #tok <= 40 and not have[tok] and added < 60 then have[tok] = true; GM.Codes[#GM.Codes + 1] = tok; added = added + 1 end
+	local function paintAur()
+		for i, r in ipairs(ribs) do
+			local a, b = (i % 2 == 1) and T.acc or T.acc2, (i % 2 == 1) and T.acc2 or T.acc
+			r.gr.Color = ColorSequence.new(a, b)
 		end
-		toast("Códigos|Codes", "+" .. added .. " " .. P("novos|new"), 3)
-		if GM.refreshCodes then GM.refreshCodes() end
-		return added
 	end
-	if S.AutoCodes then
-		task.delay(8, function() if S.CodesFetch then GM.fetchCodes() end GM.redeemAll() end)
-	end
-	local lastRun = tick()
-	U.loop(30, function()
-		if S.CodesRetryHrs > 0 and tick() - lastRun >= S.CodesRetryHrs * 3600 then
-			lastRun = tick()
-			if S.CodesFetch then GM.fetchCodes() end
-			GM.redeemAll()
+	repaints[#repaints + 1] = paintAur
+	paintAur()
+
+	local shine = new("Frame", {Size = UDim2.fromOffset(90, 560), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Rotation = 18,
+		BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 60, Visible = false, Parent = root})
+	new("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.92), NumberSequenceKeypoint.new(1, 1)}), Parent = shine})
+	U.loop(7, function()
+		if S.ShineOn and shown and not S.ReducedMotion then
+			shine.Visible = true
+			shine.Position = UDim2.new(-0.2, 0, 0.5, 0)
+			U.tw(shine, 1.4, {Position = UDim2.new(1.2, 0, 0.5, 0)}, Enum.EasingStyle.Sine)
+			task.delay(1.5, function() shine.Visible = false end)
 		end
 	end)
 
-	local sc = U.addPage("codes", "Códigos|Codes", "★")
-	section(sc, "Resgate automático|Auto redeem", "Resgata os códigos sozinho e lembra quais já foram usados.|Redeems codes by itself and remembers which were already used.")
-	local g = group(sc, "codes")
-	toggle(g, "Resgatar ao iniciar|Redeem on start", "AutoCodes", nil, "Roda 8 s depois de abrir o hub|Runs 8 s after the hub opens")
-	slider(g, "Repetir a cada (0 = não)|Repeat every (0 = off)", 0, 24, "CodesRetryHrs", nil, " h")
-	button(g, "Resgatar agora|Redeem now", function() GM.redeemAll() end, true)
-	button(g, "Reavaliar os inválidos|Re-check invalid ones", function() st.bad = {}; save(); if GM.refreshCodes then GM.refreshCodes() end end)
-	info(g, "Progresso|Progress", function() return GM.codesBusy and ((GM.codeProgress ~= "" and GM.codeProgress) or "…") or "—" end)
-	info(g, "Resgatados|Redeemed", function() return tostring(cnt(st.done)) end)
-	info(g, "Inválidos ou expirados|Invalid or expired", function() return tostring(cnt(st.bad)) end)
-	info(g, "Pendentes|Pending", function()
-		local n = 0
-		for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then n = n + 1 end end
-		return tostring(n)
-	end)
-	section(sc, "Lista online|Online list", "Cole o link de um texto simples com um código por linha. Eu não incluo nenhum link: use um de sua confiança.|Paste the link of a plain text with one code per line. I include no link: use one you trust.")
-	g = group(sc, "codes")
-	input(g, "URL da lista|List URL", "https://...", function(u) S.CodesUrl = u; toast("Códigos|Codes", "URL salva.|URL saved.", 2) end)
-	toggle(g, "Buscar a lista ao iniciar|Fetch the list on start", "CodesFetch")
-	button(g, "Buscar agora|Fetch now", function() GM.fetchCodes() end)
-	section(sc, "Adicionar|Add")
-	g = group(sc, "codes")
-	input(g, "Novo código|New code", "ABC123", function(c) GM.addCode(c) end)
-	section(sc, "Seus códigos|Your codes")
-	local listG = group(sc, "codes")
-	function GM.refreshCodes()
-		clearGroup(listG)
-		for i, c in ipairs(GM.Codes) do
-			if i > 80 then break end
-			local acts
-			if st.done[c] then acts = {}
-			elseif st.bad[c] then acts = {{t = "Reativar|Retry", w = 64, cb = function() st.bad[c] = nil; save(); GM.refreshCodes() end}}
-			else acts = {{t = "Resgatar|Redeem", primary = true, w = 66, cb = function() GM.redeemOne(c) end}} end
-			local mark = st.done[c] and "✔ " or (st.bad[c] and "✘ " or "… ")
-			rowItem(listG, mark .. c .. (st.raw[c] and ("  •  " .. safe(st.raw[c])) or ""), acts)
-		end
-	end
-	GM.refreshCodes()
-end)
-
-------------------------------------------------------------------
--- 5) GRIND: Auto Raid, farm de materiais, maestria, build de status
-------------------------------------------------------------------
-U.run(function()
-	ORD.grind = 3.5
-	local oa = GM.anyAuto
-	GM.anyAuto = function() return oa() or S.RaidOn or S.MatOn or S.MastOn end
-	local os0 = U.statusFn
-	U.statusFn = function()
-		local s = os0()
-		if s then return s end
-		if S.RaidOn then return "Raid" elseif S.MatOn then return P("Materiais|Materials") elseif S.MastOn then return P("Maestria|Mastery") end
-	end
-	local CHIPS = {"Flame", "Ice", "Quake", "Light", "Dark", "String", "Rumble", "Magma", "Human: Buddha", "Sand", "Bird: Phoenix", "Dough"}
-	local R = {inRaid = false, last = 0, lastStart = 0, starting = false}
-	GM.raidState = R
-
-	local function raidDetector()
-		local det
-		pcall(function()
-			local s = GM.sea()
-			if s == 2 then det = workspace.Map.CircleIsland.RaidSummon.Button.Main.ClickDetector
-			elseif s == 3 then det = workspace.Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector end
-		end)
-		if det then return det end
-		for _, n in ipairs({"RaidSummon2", "RaidSummon"}) do
-			local m = workspace:FindFirstChild(n, true)
-			local d = m and m:FindFirstChildWhichIsA("ClickDetector", true)
-			if d then return d end
-		end
-	end
-	function GM.goRaidButton()
-		local det = raidDetector()
-		local part = det and det.Parent
-		if part and part:IsA("BasePart") then
-			GM.manual = true
-			GM.goTo(CFrame.new(part.Position + Vector3.new(0, 6, 0)))
-			GM.manual = false
-			return true
-		end
-		return false
-	end
-	function GM.startRaid()
-		if GM.sea() == 1 then toast("Raid", "A Raid existe só no 2º e no 3º mar.|Raids exist only in Sea 2 and Sea 3.", 4) return end
-		if S.RaidBuyChip then GM.invoke("RaidsNpc", "Select", S.RaidChip) end
-		task.wait(0.8)
-		local det = raidDetector()
-		if det and det.Parent then
-			local part, r = det.Parent, GM.root()
-			if r and part:IsA("BasePart") and (part.Position - r.Position).Magnitude > 45 then
-				GM.manual = true
-				GM.goTo(CFrame.new(part.Position + Vector3.new(0, 6, 0)))
-				GM.manual = false
-			end
-			if fireclickdetector then
-				pcall(fireclickdetector, det)
-				toast("Raid", safe(S.RaidChip) .. " ✔", 3)
-				return
-			end
-		end
-		toast("Raid", "Não achei o botão da Raid. Vá até a ilha.|Could not find the Raid button. Go to the island.", 4)
-	end
-	U.loop(0.15, function()
-		if not S.RaidOn then return end
-		local vis = false
-		pcall(function() vis = lp.PlayerGui.Main.Timer.Visible end)
-		if vis then
-			R.inRaid, R.last = true, tick()
-			if S.AutoEquip then GM.equip() end
-			local t = GM.nearest()
-			if t then GM.hoverTo(t.Position); GM.bring(t)
-			else
-				local best
-				pcall(function()
-					for _, c in ipairs(workspace._WorldOrigin.Locations:GetChildren()) do
-						local n = c.Name:match("^Island (%d+)")
-						if n and (not best or tonumber(n) > best.n) then best = {n = tonumber(n), c = c} end
-					end
-				end)
-				if best then GM.goTo(best.c:GetPivot() + Vector3.new(0, S.Height + 20, 0)) end
-			end
-		else
-			if R.inRaid and tick() - R.last > 3 then
-				R.inRaid = false
-				S.RaidCount = (S.RaidCount or 0) + 1
-				toast("Raid", "Raid concluída! Total: |Raid done! Total: " .. S.RaidCount, 4)
-				GM.webhook("🌀 Raid", P("Raid concluída. Total: |Raid done. Total: ") .. S.RaidCount, 5763719)
-			end
-			if S.RaidAutoStart and not R.starting and not R.inRaid and tick() - R.lastStart > 14 then
-				R.starting, R.lastStart = true, tick()
-				task.spawn(function() pcall(GM.startRaid); R.starting = false end)
-			end
-		end
-	end)
-
-	-- materiais
-	local MATS = {
-		["Mystic Droplet"] = {"Water Fighter"}, ["Fish Tail"] = {"Fishman Warrior", "Fishman Commando"}, ["Magma Ore"] = {"Military Soldier", "Military Spy"},
-		["Scrap Metal"] = {"Brute"}, ["Leather"] = {"Pirate", "Brute"}, ["Angel Wings"] = {"God's Guard", "Shanda"}, ["Vampire Fang"] = {"Vampire"},
-		["Gunpowder"] = {"Pistol Billionaire"}, ["Mini Tusk"] = {"Mythological Pirate"}, ["Conjured Cocoa"] = {"Chocolate Bar Battler", "Cocoa Warrior"},
-		["Dragon Scale"] = {"Dragon Crew Warrior", "Dragon Crew Archer"}, ["Demonic Wisp"] = {"Demonic Soul"},
-		["Bones"] = {"Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy"}, ["Ectoplasm"] = {"Ship Deckhand", "Ship Engineer", "Ship Steward", "Ship Officer"},
+	-- partículas
+	local KINDS = {
+		["Estrelas"] = {g = "✦", vy = -0.6, sway = 0.01, spin = 0, tw = 1.2}, ["Neve"] = {g = "❄", vy = 1, sway = 0.03, spin = 1, tw = 0},
+		["Pétalas"] = {g = "✿", vy = 0.8, sway = 0.05, spin = 2, tw = 0}, ["Brasas"] = {g = "●", vy = -1.4, sway = 0.02, spin = 0, tw = 0.6},
+		["Bolhas"] = {g = "○", vy = -0.7, sway = 0.04, spin = 0, tw = 0}, ["Vagalumes"] = {g = "●", vy = 0, sway = 0.08, spin = 0, tw = 2, wander = true},
+		["Corações"] = {g = "♥", vy = -0.8, sway = 0.03, spin = 0, tw = 0.3},
 	}
-	local MATNAMES = {}
-	for n in pairs(MATS) do MATNAMES[#MATNAMES + 1] = n end
-	table.sort(MATNAMES)
-	local function mobPos(name)
-		for _, e in ipairs(GM.seas[GM.sea()]) do if e.mob == name then return e.m end end
-	end
-	local matMsg = false
-	U.loop(0.05, function()
-		if not S.MatOn or S.AutoLevel then return end
-		local names, r = MATS[S.Material], GM.root()
-		if not names or not r then return end
-		if S.AutoEquip then GM.equip() end
-		local best, bd
-		for _, n in ipairs(names) do
-			local t = GM.nearest(n)
-			if t then
-				local d = (t.Position - r.Position).Magnitude
-				if not bd or d < bd then best, bd = t, d end
+	local pl = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0, Parent = root})
+	local ps = {}
+
+	-- desfoque
+	local blur = Instance.new("BlurEffect")
+	blur.Name, blur.Size, blur.Parent = "CelestBlur", 0, Lighting
+	X.blur = blur
+
+	local lastSig = ""
+	U.loop(0.25, function()
+		local sig = S.NeonMode .. T.acc:ToHex() .. T.acc2:ToHex()
+		if sig ~= lastSig then lastSig = sig nGrad.Color = X.seq(S.NeonMode) end
+	end)
+
+	U.onFrame(function(dt, t)
+		if S.ReducedMotion then dt = 0 end
+		nStroke.Enabled = S.NeonOn and shown
+		nStroke.Thickness = S.NeonThick
+		nGrad.Rotation = (nGrad.Rotation + S.NeonSpeed * dt) % 360
+		aur.Visible = S.AuroraOn and shown
+		if aur.Visible then
+			for _, r in ipairs(ribs) do
+				r.f.Position = UDim2.fromScale(0.5, r.base + math.sin(t * 0.3 + r.ph) * 0.08)
+				r.f.Rotation = r.rot + math.sin(t * 0.2 + r.ph) * 5
 			end
 		end
-		if best then matMsg = false; GM.hoverTo(best.Position); GM.bring(best)
-		else
-			for _, n in ipairs(names) do
-				local p = mobPos(n)
-				if p then GM.goTo(CFrame.new(p + Vector3.new(0, S.Height, 0))) return end
+		blur.Size = blur.Size + (((S.BlurOn and shown) and S.BlurSize or 0) - blur.Size) * math.min(1, dt * 6 + 0.001)
+
+		local on = S.PartOn and shown
+		pl.Visible = on
+		if not on then return end
+		local kd = KINDS[S.PartKind] or KINDS["Estrelas"]
+		while #ps < S.PartCount do
+			ps[#ps + 1] = {l = new("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1,
+				Font = Enum.Font.GothamBold, Text = "✦", TextSize = 12, ZIndex = 0, Parent = pl}), x = math.random(), y = math.random(),
+				k = 0.6 + math.random() * 0.8, ph = math.random() * 6.28, r = math.random() * 360}
+		end
+		while #ps > S.PartCount do table.remove(ps).l:Destroy() end
+		for i, p in ipairs(ps) do
+			p.ph = p.ph + dt * (0.7 + p.k)
+			if kd.wander then
+				p.x = p.x + math.cos(p.ph * 0.6) * 0.002 * S.PartSpeed * dt
+				p.y = p.y + math.sin(p.ph * 0.5) * 0.002 * S.PartSpeed * dt
+			else
+				p.y = p.y + kd.vy * (S.PartSpeed * p.k / 350) * dt
 			end
-			if not matMsg then matMsg = true; toast("Materiais|Materials", "Esses mobs não existem neste mar.|Those mobs are not in this sea.", 4) end
+			p.x = p.x + math.sin(p.ph) * kd.sway * dt
+			if p.y > 1.05 then p.y = -0.05 p.x = math.random() elseif p.y < -0.05 then p.y = 1.05 p.x = math.random() end
+			if p.x > 1.05 then p.x = -0.05 elseif p.x < -0.05 then p.x = 1.05 end
+			local l = p.l
+			l.Position = UDim2.fromScale(p.x, p.y)
+			l.Rotation = p.r + t * kd.spin * 40
+			l.TextSize = math.floor(S.PartSize * (0.6 + 0.6 * p.k))
+			l.TextTransparency = math.clamp(0.55 + 0.35 * (kd.tw > 0 and math.sin(p.ph * kd.tw * 2) or 0), 0.15, 0.95)
+			l.TextColor3 = X.col(S.PartColor, i / #ps)
+			if l.Text ~= kd.g then l.Text = kd.g end
 		end
 	end)
 
-	-- maestria
-	local function equipType(tp)
-		local c = lp.Character
-		if not c then return nil end
-		local cur = c:FindFirstChildOfClass("Tool")
-		if cur and cur.ToolTip == tp then return cur end
-		local bp = lp:FindFirstChild("Backpack")
-		if bp then
-			for _, t in ipairs(bp:GetChildren()) do
-				if t:IsA("Tool") and t.ToolTip == tp then
-					local h = GM.hum()
-					if h then h:EquipTool(t) end
-					return t
-				end
-			end
+	-- rastro de brilho
+	X.lastTrail = 0
+	track(UIS.InputChanged:Connect(function(i)
+		if not S.Trail or not shown or S.ReducedMotion then return end
+		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local now = tick()
+		if now - X.lastTrail < 0.035 then return end
+		X.lastTrail = now
+		local inset = GuiService:GetGuiInset()
+		local x, y = i.Position.X + inset.X, i.Position.Y + inset.Y
+		local a, s = main.AbsolutePosition, main.AbsoluteSize
+		if x < a.X or y < a.Y or x > a.X + s.X or y > a.Y + s.Y then return end
+		local d = new("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1,
+			Text = "✦", Font = Enum.Font.GothamBold, TextSize = 10 + math.random() * 6, TextColor3 = X.col("Tema", math.random()), ZIndex = 91, Parent = fxLayer})
+		U.tw(d, 0.6, {TextTransparency = 1, Position = UDim2.fromOffset(x + math.random(-12, 12), y + math.random(6, 22)), Rotation = math.random(-90, 90)}, Enum.EasingStyle.Quad)
+		task.delay(0.65, function() pcall(function() d:Destroy() end) end)
+	end))
+end)()
+
+------------------------------------------------------------------
+-- D) TÍTULO 3D
+------------------------------------------------------------------
+;(function()
+	local X, S = U.X, U.S
+	local new = U.new
+	local white = Color3.new(1, 1, 1)
+	local function make3D(parent, text, size, depth, w, anchor, pos)
+		local h = {layers = {}, depth = depth}
+		h.root = new("Frame", {Size = UDim2.fromOffset(w, size + depth * 2 + 8), AnchorPoint = anchor, Position = pos, BackgroundTransparency = 1, ZIndex = 60, Parent = parent})
+		for i = depth, 0, -1 do
+			local l = new("TextLabel", {Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1,
+				Text = text, TextSize = size, Font = fnt(true), TextColor3 = white, ZIndex = 60 + (depth - i), Parent = h.root})
+			h.layers[i] = l
+			if i == 0 then h.front = l h.grad = new("UIGradient", {Parent = l}) end
 		end
+		return h
 	end
-	U.loop(0.05, function()
-		if not S.MastOn or S.AutoLevel or not GM.root() then return end
-		local tool = equipType(S.MastWeapon)
-		local lv = tool and tool:FindFirstChild("Level")
-		if lv and lv.Value >= S.MastGoal then
-			S.MastOn = false; syncAll()
-			toast("Maestria|Mastery", "Meta atingida: |Goal reached: " .. S.MastGoal, 5)
-			return
-		end
-		local t = GM.nearest()
-		if t then GM.hoverTo(t.Position); GM.bring(t) end
-	end)
-	task.spawn(function()
-		while alive do
-			task.wait(math.max(S.ClickDelay, 20) / 1000)
-			if (S.RaidOn or S.MatOn or S.MastOn) and not GM.safeUp then
-				pcall(function() VU:CaptureController(); VU:ClickButton1(Vector2.new(900, 500)) end)
+	local function tilt(h, t)
+		local dx, dy = math.sin(t * 0.9) * 0.9, 1.1 + math.cos(t * 0.7) * 0.35
+		if S.T3Tilt then
+			local pt
+			if UIS.MouseEnabled and not UIS.TouchEnabled then pt = UIS:GetMouseLocation()
+			elseif X.pt and tick() - X.ptt < 2.5 then pt = X.pt end
+			if pt then
+				local a, s = h.root.AbsolutePosition, h.root.AbsoluteSize
+				local v = pt - Vector2.new(a.X + s.X / 2, a.Y + s.Y / 2)
+				local mag = math.max(v.Magnitude, 1)
+				local k = 1.4 * math.min(1, mag / 250)
+				dx, dy = -(v.X / mag) * k, -(v.Y / mag) * k + 0.4
 			end
+		end
+		return dx, dy
+	end
+	local function paint3D(h, t)
+		local dx, dy = tilt(h, t)
+		local base = X.col(S.T3Color == "Arco-íris" and "Arco-íris" or S.T3Color, 0)
+		for i = 1, h.depth do
+			local l = h.layers[i]
+			l.Position = UDim2.new(0.5, dx * i, 0.5, dy * i)
+			l.TextColor3 = base:Lerp(Color3.new(0, 0, 0), 0.35 + 0.55 * (i / h.depth))
+		end
+		h.front.TextColor3 = white
+		h.grad.Color = X.seq(S.T3Color)
+		h.grad.Rotation = (t * 40) % 360
+	end
+	local function kill(h) if h then pcall(function() h.root:Destroy() end) end end
+	local function build()
+		kill(X.side3) kill(X.hud3)
+		X.side3, X.hud3 = nil, nil
+		local text = (S.T3Text ~= "" and S.T3Text) or "CELEST HUB"
+		if S.T3Side then X.side3 = make3D(side, text, 12, 3, 96, Vector2.new(0, 0), UDim2.fromOffset(46, 4)) end
+		if S.T3Hud then
+			local pos, anc = UDim2.new(0.5, 0, 0, 10), Vector2.new(0.5, 0)
+			if S.T3Pos == "Mid" then pos, anc = UDim2.new(0.5, 0, 0.2, 0), Vector2.new(0.5, 0.5)
+			elseif S.T3Pos == "Bottom" then pos, anc = UDim2.new(0.5, 0, 1, -14), Vector2.new(0.5, 1) end
+			X.hud3 = make3D(gui, text, S.T3Size, S.T3Depth, math.clamp(#text * S.T3Size * 0.8, 120, 700), anc, pos)
+		end
+		pcall(U.applyLayout)
+	end
+	-- a barra lateral esconde o título 2D quando o 3D está ligado
+	local oal = U.applyLayout
+	U.applyLayout = function()
+		oal()
+		pcall(function()
+			brand.Visible = (not S.Compact) and not S.T3Side
+			if X.side3 then X.side3.root.Visible = not S.Compact end
+		end)
+	end
+	X.t3dirty = true
+	track(UIS.InputChanged:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch then X.pt, X.ptt = Vector2.new(i.Position.X, i.Position.Y), tick() end
+	end))
+	U.onFrame(function(dt, t)
+		if X.t3dirty and t - (X.t3last or 0) > 0.12 then X.t3dirty, X.t3last = false, t build() end
+		for _, h in ipairs({X.side3 or false, X.hud3 or false}) do
+			if h and h.root.Parent and h.root.Visible then paint3D(h, t) end
+		end
+	end)
+end)()
+
+------------------------------------------------------------------
+-- E) TAG SOBRE A CABEÇA (visual, só você vê)
+------------------------------------------------------------------
+;(function()
+	local X, S = U.X, U.S
+	local new, bind, stroke, txt = U.new, U.bind, U.stroke, U.txt
+	local white = Color3.new(1, 1, 1)
+	local TAGS = {
+		["Celest User"] = {"✦", Color3.fromRGB(143, 155, 255), Color3.fromRGB(199, 160, 255)},
+		["Celest VIP"] = {"♛", Color3.fromRGB(255, 213, 90), Color3.fromRGB(255, 150, 50)},
+		["Celest Premium"] = {"❖", Color3.fromRGB(90, 230, 255), Color3.fromRGB(120, 140, 255)},
+		["Celest Dev"] = {"⚙", Color3.fromRGB(90, 255, 150), Color3.fromRGB(40, 200, 200)},
+		["Celest Owner"] = {"♚", Color3.fromRGB(255, 80, 110), Color3.fromRGB(255, 170, 70)},
+		["Celest Staff"] = {"✪", Color3.fromRGB(255, 140, 210), Color3.fromRGB(170, 120, 255)},
+		["Pirate King"] = {"☠", Color3.fromRGB(240, 240, 255), Color3.fromRGB(140, 150, 200)},
+		["Fruit Hunter"] = {"🍎", Color3.fromRGB(255, 110, 110), Color3.fromRGB(255, 190, 90)},
+		["Sea Legend"] = {"⚓", Color3.fromRGB(80, 190, 255), Color3.fromRGB(70, 110, 255)},
+		["Haki Master"] = {"⚡", Color3.fromRGB(255, 235, 90), Color3.fromRGB(255, 140, 40)},
+		["Moonlight"] = {"☾", Color3.fromRGB(220, 225, 255), Color3.fromRGB(150, 160, 230)},
+		["Shadow"] = {"◆", Color3.fromRGB(170, 150, 255), Color3.fromRGB(70, 60, 130)},
+		["Legend"] = {"★", Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 110, 150)},
+	}
+	local ORDER_T = {"Celest User", "Celest VIP", "Celest Premium", "Celest Dev", "Celest Owner", "Celest Staff", "Pirate King", "Fruit Hunter",
+		"Sea Legend", "Haki Master", "Moonlight", "Shadow", "Legend"}
+
+	local function subText()
+		local m = S.TagSub
+		if m == "Name" then return U.dname()
+		elseif m == "Level" then local l = U.gv("Level") return l and ("Lv " .. U.fmt(l)) or "Lv ?"
+		elseif m == "Beli" then local b = U.gv("Beli") return b and (U.fmt(b) .. " Beli") or "—"
+		elseif m == "Perf" then return (U.fps or 0) .. " FPS"
+		elseif m == "Clock" then return os.date("%H:%M") end
+		return ""
+	end
+	local function tagText() return (S.TagCustom ~= "" and S.TagCustom) or S.TagPreset end
+	local function dims()
+		local hasSub = S.TagSub ~= "None"
+		local h = math.floor((hasSub and 46 or 30) * S.TagScale / 100)
+		local tsz = math.floor(h * (hasSub and 0.4 or 0.52))
+		local len = utf8.len(tagText()) or #tagText()
+		local w = math.clamp(len * tsz * 0.7 + (S.TagIcon and tsz + 16 or 12) + 24, 110, 420)
+		return w, h, tsz, hasSub
+	end
+	local function makeTag(parent, w, h, tsz, hasSub)
+		local o = {grads = {}}
+		local pr = TAGS[S.TagPreset] or TAGS["Celest User"]
+		local seq
+		if S.TagColor == "Preset" then seq = ColorSequence.new(pr[2], pr[3]) else seq = X.seq(S.TagColor) end
+		local st = S.TagStyle
+		local f = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 12, 24), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = parent})
+		if st ~= "Minimal" then new("UICorner", {CornerRadius = UDim.new(0, st == "Banner" and 6 or 999), Parent = f}) end
+		if st == "Minimal" then f.BackgroundTransparency = 1 end
+		if st == "Glass" then f.BackgroundColor3, f.BackgroundTransparency = white, 0.82 end
+		if st == "Neon" then f.BackgroundTransparency = 0.15 end
+		if st == "Banner" then
+			f.BackgroundColor3, f.BackgroundTransparency = white, 0.05
+			o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = f})
+		end
+		if st ~= "Minimal" and st ~= "Banner" then
+			local s = new("UIStroke", {Thickness = (st == "Neon") and 2.6 or 1.6, Color = white, Transparency = (st == "Glass") and 0.45 or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f})
+			o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = s})
+		end
+		local dark = Color3.fromRGB(12, 14, 28)
+		local tc = (st == "Banner") and dark or white
+		local topH = hasSub and h * 0.6 or h
+		local left = S.TagIcon and (tsz + 16) or 12
+		if S.TagIcon then
+			local ic = new("TextLabel", {Size = UDim2.fromOffset(tsz + 8, topH), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = pr[1],
+				TextSize = tsz, Font = Enum.Font.GothamBold, TextColor3 = tc, Parent = f})
+			if st ~= "Banner" then o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = ic}) end
+		end
+		local tl = new("TextLabel", {Size = UDim2.new(1, -left - 10, 0, topH), Position = UDim2.fromOffset(left, 0), BackgroundTransparency = 1, Text = tagText(), TextSize = tsz,
+			Font = fnt(true), TextColor3 = tc, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = f})
+		if st == "Minimal" or st == "Neon" then tl.TextStrokeTransparency, tl.TextStrokeColor3 = 0.55, pr[2] end
+		if st ~= "Banner" then o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = tl}) end
+		if hasSub then
+			o.sub = new("TextLabel", {Size = UDim2.new(1, -24, 0, h * 0.36), Position = UDim2.fromOffset(12, h * 0.58), BackgroundTransparency = 1, Text = subText(),
+				TextSize = math.max(8, math.floor(h * 0.26)), Font = fnt(false), TextColor3 = tc, TextTransparency = 0.25, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd, Parent = f})
+		end
+		return o
+	end
+
+	local function applyHide()
+		pcall(function()
+			local h = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+			if h then h.DisplayDistanceType = (S.TagOn and S.TagHideName) and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer end
+		end)
+	end
+	local slot
+	local function build()
+		if X.tag then pcall(function() X.tag.bb:Destroy() end) X.tag = nil end
+		if X.prevTag then pcall(function() X.prevTag.frame:Destroy() end) X.prevTag = nil end
+		local w, h, tsz, hasSub = dims()
+		if slot then slot.Size = UDim2.fromOffset(w, h) X.prevTag = makeTag(slot, w, h, tsz, hasSub) end
+		applyHide()
+		if not S.TagOn then return end
+		local head = lp.Character and lp.Character:FindFirstChild("Head")
+		if not head then return end
+		local old = head:FindFirstChild("CelestTag")
+		if old then old:Destroy() end
+		local bb = Instance.new("BillboardGui")
+		bb.Name, bb.Adornee, bb.AlwaysOnTop, bb.LightInfluence = "CelestTag", head, true, 0
+		bb.Size = UDim2.fromOffset(w, h)
+		bb.StudsOffset = Vector3.new(0, S.TagHeight / 10, 0)
+		bb.MaxDistance = S.TagDist > 0 and S.TagDist or math.huge
+		bb.Enabled = not X.panic
+		local tag = makeTag(bb, w, h, tsz, hasSub)
+		bb.Parent = head
+		tag.bb = bb
+		X.tag = tag
+	end
+
+	local sc = U.addPage("tags", "Tag|Tag", "☻")
+	U.section(sc, "Prévia|Preview")
+	local pv = new("Frame", {Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(pv, "BackgroundColor3", "card")
+	stroke(pv, "line", 1)
+	slot = new("Frame", {Size = UDim2.fromOffset(150, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Parent = pv})
+
+	local mark = function() X.tagDirty = true end
+	U.section(sc, "Sua tag|Your tag", "A tag é visual e local: só você enxerga.|The tag is visual and local: only you can see it.")
+	local g = U.group(sc, "tags")
+	U.toggle(g, "Tag sobre a cabeça|Overhead tag", "TagOn", mark)
+	U.dropdown(g, "Tag pronta|Preset tag", ORDER_T, "TagPreset", function() S.TagCustom = "" mark() end)
+	U.input(g, "Texto personalizado|Custom text", "vazio = usa a tag pronta|empty = uses the preset", function(t) S.TagCustom = t:sub(1, 22):gsub("|", "") mark() end)
+	U.dropdown(g, "Estilo|Style", {{"Pill", "Pílula|Pill"}, {"Neon", "Neon"}, {"Glass", "Vidro|Glass"}, {"Banner", "Faixa|Banner"}, {"Minimal", "Minimalista|Minimal"}}, "TagStyle", mark)
+	local copts = {{"Preset", "Da tag|Preset"}}
+	for _, o in ipairs(X.MODE_OPTS) do copts[#copts + 1] = o end
+	U.dropdown(g, "Cor|Color", copts, "TagColor", mark)
+	U.dropdown(g, "Linha de baixo|Second line", {{"None", "Nenhuma|None"}, {"Name", "Nome|Name"}, {"Level", "Level"}, {"Beli", "Beli"}, {"Perf", "FPS"}, {"Clock", "Hora|Time"}}, "TagSub", mark)
+	U.toggle(g, "Mostrar ícone|Show icon", "TagIcon", mark)
+	U.toggle(g, "Flutuar suave|Gentle float", "TagFloat")
+	U.slider(g, "Altura sobre a cabeça|Height above head", 15, 80, "TagHeight", mark)
+	U.slider(g, "Tamanho|Size", 60, 160, "TagScale", mark, "%")
+	U.slider(g, "Distância máx. (0 = sem limite)|Max distance (0 = none)", 0, 500, "TagDist", mark)
+	U.toggle(g, "Esconder meu nome padrão|Hide my default name", "TagHideName", mark)
+
+	X.tagDirty = true
+	U.loop(0.15, function() if X.tagDirty then X.tagDirty = false build() end end)
+	U.loop(2, function()
+		if S.TagOn and not (X.tag and X.tag.bb.Parent) and lp.Character and lp.Character:FindFirstChild("Head") then build() end
+	end)
+	U.loop(1, function()
+		local v = subText()
+		if X.tag and X.tag.sub then X.tag.sub.Text = v end
+		if X.prevTag and X.prevTag.sub then X.prevTag.sub.Text = v end
+	end)
+	track(lp.CharacterAdded:Connect(function() task.wait(1.2) X.tagDirty = true end))
+	U.onFrame(function(dt, t)
+		local tg = X.tag
+		if tg and tg.bb.Parent then
+			if S.TagFloat then tg.bb.StudsOffset = Vector3.new(0, S.TagHeight / 10 + math.sin(t * 2) * 0.12, 0) end
+			for _, g2 in ipairs(tg.grads) do g2.Rotation = (t * 45) % 360 end
+		end
+		if X.prevTag then for _, g2 in ipairs(X.prevTag.grads) do g2.Rotation = (t * 45) % 360 end end
+	end)
+end)()
+
+------------------------------------------------------------------
+-- F) SONS + PLAYER DE MÚSICA
+------------------------------------------------------------------
+;(function()
+	local X, S = U.X, U.S
+	local new, bind, stroke = U.new, U.bind, U.stroke
+	local white = Color3.new(1, 1, 1)
+	local SS, Mk, Db = game:GetService("SoundService"), game:GetService("MarketplaceService"), game:GetService("Debris")
+	local B, SW_, SN = "rbxasset://sounds/button.wav", "rbxasset://sounds/switch.wav", "rbxasset://sounds/snap.mp3"
+	local PG, CL = "rbxasset://sounds/electronicpingshort.wav", "rbxasset://sounds/clickfast.wav"
+	local PACKS = {
+		Celest = {click = {B, 1.2, 0.5}, toggle = {SW_, 1.1, 0.6}, open = {SN, 1.0, 0.6}, close = {SN, 0.8, 0.5}, notify = {PG, 1.0, 0.6}, success = {PG, 1.4, 0.6}, error = {B, 0.6, 0.7}},
+		Soft = {click = {B, 0.9, 0.3}, toggle = {SW_, 0.85, 0.35}, open = {SN, 0.7, 0.35}, close = {SN, 0.6, 0.3}, notify = {PG, 0.8, 0.35}, success = {PG, 1.0, 0.35}, error = {B, 0.5, 0.4}},
+		Arcade = {click = {CL, 1.6, 0.5}, toggle = {CL, 1.2, 0.55}, open = {PG, 1.8, 0.5}, close = {PG, 0.9, 0.5}, notify = {PG, 2.0, 0.55}, success = {PG, 2.4, 0.55}, error = {CL, 0.5, 0.6}},
+		Crystal = {click = {PG, 1.9, 0.4}, toggle = {PG, 1.5, 0.45}, open = {PG, 1.2, 0.5}, close = {PG, 0.9, 0.45}, notify = {PG, 1.6, 0.55}, success = {PG, 2.2, 0.5}, error = {PG, 0.7, 0.5}},
+		Deep = {click = {B, 0.6, 0.6}, toggle = {SW_, 0.6, 0.7}, open = {SN, 0.5, 0.7}, close = {SN, 0.45, 0.6}, notify = {PG, 0.55, 0.7}, success = {PG, 0.8, 0.7}, error = {B, 0.4, 0.8}},
+	}
+	U.sfx = function(kind)
+		if not S.Sounds or S.SndPack == "Mute" then return end
+		local e = (PACKS[S.SndPack] or PACKS.Celest)[kind] or PACKS.Celest.click
+		local id, speed = e[1], e[2]
+		local custom = (kind == "notify") and S.SndNotifyId or ((kind == "click" or kind == "toggle") and S.SndClickId or "")
+		custom = (tostring(custom):gsub("%D", ""))
+		if custom ~= "" then id, speed = "rbxassetid://" .. custom, 1 end
+		pcall(function()
+			local s = Instance.new("Sound")
+			s.SoundId, s.Volume, s.PlaybackSpeed = id, S.Volume / 100 * e[3], speed * (0.97 + math.random() * 0.06)
+			s.Parent = SS
+			s:Play()
+			Db:AddItem(s, 3)
+		end)
+	end
+	-- toda notificação ganha um som
+	local oldToast = toast
+	toast = function(...)
+		oldToast(...)
+		if S.SndNotify then U.sfx("notify") end
+	end
+	U.toast = toast
+
+	local music = Instance.new("Sound")
+	music.Name, music.Looped, music.Volume, music.Parent = "CelestMusic", S.MusicLoop, S.MusicVol / 100, SS
+	X.music, X.names = music, {}
+	local renderPL
+	local function clean(id) return (tostring(id):gsub("%D", "")) end
+	local function plist() local t = {} for id in tostring(S.Playlist):gmatch("%d+") do t[#t + 1] = id end return t end
+	local function psave(t) S.Playlist = table.concat(t, ",") end
+	local function play(id)
+		id = clean(id)
+		if id == "" then toast("Música|Music", "ID inválido|Invalid ID", 2.5) return end
+		S.MusicId = id
+		music.SoundId, music.Volume, music.Looped = "rbxassetid://" .. id, S.MusicVol / 100, S.MusicLoop
+		music:Play()
+		X.nowName = id
+		task.spawn(function()
+			local ok, info = pcall(function() return Mk:GetProductInfo(tonumber(id), Enum.InfoType.Asset) end)
+			if ok and info and info.Name and S.MusicId == id then
+				X.nowName = (tostring(info.Name):gsub("|", "¦")):sub(1, 40)
+				X.names[id] = X.nowName
+				if renderPL then renderPL() end
+			end
+		end)
+	end
+	local function step(dir)
+		local t = plist()
+		if #t == 0 then return end
+		local at = 0
+		for i, id in ipairs(t) do if id == S.MusicId then at = i end end
+		play(t[(at - 1 + dir) % #t + 1])
+	end
+
+	local sc = U.addPage("sounds", "Sons|Sounds", "♪")
+	U.section(sc, "Pacote de sons|Sound pack")
+	local g = U.group(sc, "sounds")
+	U.toggle(g, "Sons da interface|Interface sounds", "Sounds")
+	U.slider(g, "Volume|Volume", 5, 100, "Volume", nil, "%")
+	U.dropdown(g, "Pacote|Pack", {{"Celest", "Celest"}, {"Soft", "Suave|Soft"}, {"Arcade", "Arcade"}, {"Crystal", "Cristal|Crystal"}, {"Deep", "Grave|Deep"}, {"Mute", "Mudo|Mute"}}, "SndPack", function() U.sfx("success") end)
+	U.toggle(g, "Som nas notificações|Sound on notifications", "SndNotify")
+	U.input(g, "ID do som de clique (opcional)|Click sound ID (optional)", "só números|numbers only", function(t) S.SndClickId = clean(t) U.sfx("click") end)
+	U.input(g, "ID do som de notificação|Notification sound ID", "só números|numbers only", function(t) S.SndNotifyId = clean(t) U.sfx("notify") end)
+	U.button(g, "Testar sons|Test sounds", function()
+		for _, k in ipairs({"click", "toggle", "open", "notify", "success", "error"}) do U.sfx(k) task.wait(0.4) end
+	end, true)
+
+	U.section(sc, "Player de música|Music player", "Cole o ID de um áudio do Roblox e aperte Enter. As runas do painel dançam com a música.|Paste a Roblox audio ID and press Enter. The panel runes dance to the music.")
+	g = U.group(sc, "sounds")
+	U.info(g, "Tocando|Now playing", function() return music.IsPlaying and (X.nowName or "?") or "—" end)
+	U.info(g, "Tempo|Time", function()
+		local p, l = math.floor(music.TimePosition), math.floor(music.TimeLength)
+		return string.format("%d:%02d / %d:%02d", math.floor(p / 60), p % 60, math.floor(l / 60), l % 60)
+	end)
+	U.input(g, "ID do áudio (Enter toca)|Audio ID (Enter plays)", "123456789", function(t) play(t) end)
+	U.slider(g, "Volume da música|Music volume", 0, 100, "MusicVol", function(v) music.Volume = v / 100 end, "%")
+	U.toggle(g, "Repetir|Loop", "MusicLoop", function(v) music.Looped = v end)
+	U.button(g, "⏯ Pausar / continuar|⏯ Pause / resume", function() if music.IsPlaying then music:Pause() else music:Resume() end end)
+	U.button(g, "⏭ Próxima da playlist|⏭ Next in playlist", function() step(1) end)
+	U.button(g, "⏹ Parar|⏹ Stop", function() music:Stop() end)
+	U.button(g, "★ Salvar na playlist|★ Save to playlist", function()
+		if S.MusicId == "" then toast("Playlist", "Toque uma música antes.|Play a track first.", 2.5) return end
+		local t = plist()
+		for _, id in ipairs(t) do if id == S.MusicId then toast("Playlist", "Já está salva.|Already saved.", 2) return end end
+		t[#t + 1] = S.MusicId
+		psave(t)
+		renderPL()
+		toast("Playlist", "Salva!|Saved!", 2)
+	end)
+
+	local vz = new("Frame", {Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(vz, "BackgroundColor3", "card")
+	stroke(vz, "line", 1)
+	local bars = {}
+	for i = 1, 24 do
+		local b = new("Frame", {Size = UDim2.new(1 / 24, -3, 0, 4), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new((i - 1) / 24, 2, 1, -8), BorderSizePixel = 0,
+			BackgroundColor3 = white, Parent = vz}, {U.corner(2)})
+		bind(b, "BackgroundColor3", (i % 2 == 0) and "acc" or "acc2")
+		bars[i] = b
+	end
+	U.onFrame(function(dt, t)
+		if not (U.pages.sounds and U.pages.sounds.wrap.Visible) then return end
+		local loud = music.IsPlaying and math.clamp(music.PlaybackLoudness / 700, 0, 1) or 0
+		for i, b in ipairs(bars) do
+			local h = 4 + loud * 40 * (0.35 + 0.65 * math.abs(math.sin(t * 3 + i * 0.7))) + (music.IsPlaying and 0 or 2 + 2 * math.sin(t * 2 + i))
+			b.Size = UDim2.new(1 / 24, -3, 0, h)
 		end
 	end)
 
-	-- build de status
-	local BUILDS = {Melee = {"Melee", "Defense"}, Fruit = {"Demon Fruit", "Defense"}, Sword = {"Sword", "Defense"}, Gun = {"Gun", "Defense"},
-		Hybrid = {"Melee", "Demon Fruit"}, Tank = {"Defense", "Melee"}}
-	U.loop(1.2, function()
-		if not S.BuildOn then return end
-		local b = BUILDS[S.Build]
+	U.section(sc, "Playlist")
+	local pl = U.group(sc, "sounds")
+	renderPL = function()
+		U.clearGroup(pl)
+		local t = plist()
+		if #t == 0 then U.para(pl, "Playlist vazia. Toque ★ para salvar o áudio atual.|Empty playlist. Tap ★ to save the current audio.") return end
+		for i, id in ipairs(t) do
+			U.rowItem(pl, X.names[id] or id, {
+				{t = "▶", w = 34, primary = true, cb = function() play(id) end},
+				{t = "✕", w = 34, cb = function() local a = plist() table.remove(a, i) psave(a) renderPL() end},
+			})
+		end
+	end
+	renderPL()
+end)()
+
+------------------------------------------------------------------
+-- G) FERRAMENTAS
+------------------------------------------------------------------
+;(function()
+	local X, S, T = U.X, U.S, U.T
+	local new, bind, stroke, txt = U.new, U.bind, U.stroke, U.txt
+	local white = Color3.new(1, 1, 1)
+	local VUs = game:GetService("VirtualUser")
+	local sc = U.addPage("tools", "Ferramentas|Tools", "✚")
+
+	-- HUD de desempenho
+	U.section(sc, "HUD de desempenho|Performance HUD", "Arraste o HUD para onde quiser.|Drag the HUD wherever you like.")
+	local g = U.group(sc, "tools")
+	U.toggle(g, "Mostrar HUD|Show HUD", "HudOn")
+	U.toggle(g, "FPS", "HudFps")
+	U.toggle(g, "Ping", "HudPing")
+	U.toggle(g, "Hora|Clock", "HudClock")
+	U.toggle(g, "Tempo de sessão|Session time", "HudSession")
+	U.toggle(g, "Memória|Memory", "HudMem")
+	U.slider(g, "Transparência|Transparency", 0, 90, "HudAlpha", nil, "%")
+	U.slider(g, "Tamanho|Size", 60, 160, "HudScale", nil, "%")
+	local hud = new("Frame", {Name = "CelestHud", Size = UDim2.fromOffset(150, 24), Position = UDim2.new(0, 130, 0, 6), BackgroundTransparency = 0.3, BorderSizePixel = 0,
+		Visible = false, ZIndex = 70, Parent = gui}, {U.corner(12)})
+	bind(hud, "BackgroundColor3", "bg")
+	stroke(hud, "acc", 1)
+	local hl = txt({Size = UDim2.fromScale(1, 1), Text = "", TextSize = 11, ZIndex = 71, Parent = hud}, true)
+	local hs = new("UIScale", {Parent = hud})
+	U.makeDrag(hud, hud)
+	U.loop(0.5, function()
+		hud.Visible = S.HudOn and not X.panic
+		if not S.HudOn then return end
+		hs.Scale = S.HudScale / 100
+		hud.BackgroundTransparency = S.HudAlpha / 100
+		local p = {}
+		if S.HudFps then p[#p + 1] = (U.fps or 0) .. " FPS" end
+		if S.HudPing then
+			local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+			p[#p + 1] = (ok and math.floor(v) or "?") .. " ms"
+		end
+		if S.HudClock then p[#p + 1] = os.date("%H:%M") end
+		if S.HudSession then local s = math.floor(tick() - t0) p[#p + 1] = string.format("%02d:%02d", math.floor(s / 60), s % 60) end
+		if S.HudMem then p[#p + 1] = math.floor(Stats:GetTotalMemoryUsageMb()) .. " MB" end
+		hl.Text = table.concat(p, "  •  ")
+		hud.Size = UDim2.fromOffset(math.max(60, hl.TextBounds.X + 24), 24)
+	end)
+
+	-- qualidade de vida
+	U.section(sc, "Qualidade de vida|Quality of life")
+	g = U.group(sc, "tools")
+	U.toggle(g, "Anti-AFK", "AntiAfk", nil, "Evita ser expulso por inatividade|Avoids being kicked for idling")
+	track(lp.Idled:Connect(function()
+		if S.AntiAfk then pcall(function() VUs:CaptureController() VUs:ClickButton2(Vector2.new()) end) end
+	end))
+	U.button(g, "Reentrar no servidor|Rejoin server", function() TPS:Teleport(game.PlaceId, lp) end)
+	U.button(g, "Trocar de servidor|Server hop", function()
+		toast("Servidor|Server", "Procurando...|Searching...", 2.5)
+		local ok = GM and GM.hop and GM.hop()
+		if not ok then toast("Servidor|Server", "Não achei outro servidor.|No other server found.", 3) end
+	end)
+	U.button(g, "Copiar ID do servidor|Copy server ID", function()
+		local ok = pcall(function() setclipboard(game.JobId) end)
+		toast("Servidor|Server", ok and "Copiado!|Copied!" or "Seu executor não copia.|Your executor can't copy.", 2.5)
+	end)
+
+	-- modo pânico
+	X.panic = false
+	local function setPanic(v)
+		X.panic = v
+		if v then U.setShown(false) end
+		gui.Enabled = not v
+		if X.tag then pcall(function() X.tag.bb.Enabled = not v end) end
+	end
+	track(UIS.InputBegan:Connect(function(i, gp)
+		if not gp and i.KeyCode.Name == S.PanicKey then setPanic(not X.panic) end
+	end))
+	U.section(sc, "Modo pânico|Panic mode", "Esconde o hub, o HUD e a tag. No PC a tecla alterna; no celular volta sozinho.|Hides the hub, HUD and tag. On PC the key toggles; on mobile it returns by itself.")
+	g = U.group(sc, "tools")
+	U.dropdown(g, "Tecla (PC)|Key (PC)", {"End", "Delete", "Home", "PageUp", "PageDown", "Backspace"}, "PanicKey")
+	U.slider(g, "Voltar sozinho após|Return automatically after", 3, 60, "PanicSec", nil, " s")
+	U.button(g, "🛡 Esconder tudo agora|🛡 Hide everything now", function()
+		setPanic(true)
+		task.delay(S.PanicSec, function() if X.panic then setPanic(false) end end)
+	end)
+
+	-- timer e lembretes
+	U.section(sc, "Timer e lembretes|Timer and reminders")
+	g = U.group(sc, "tools")
+	U.input(g, "Timer em minutos (Enter inicia)|Timer in minutes (Enter starts)", "ex: 10", function(t)
+		local m = tonumber(t)
+		if not m or m <= 0 or m > 600 then toast("Timer", "Número inválido.|Invalid number.", 2.5) return end
+		X.timerEnd = tick() + m * 60
+		toast("Timer", "Iniciado: |Started: " .. tostring(m) .. " min", 2.5)
+	end)
+	U.info(g, "Timer", function()
+		if not X.timerEnd then return "—" end
+		local s = math.max(0, math.floor(X.timerEnd - tick()))
+		return string.format("%02d:%02d", math.floor(s / 60), s % 60)
+	end)
+	U.button(g, "Cancelar timer|Cancel timer", function() X.timerEnd = nil end)
+	U.toggle(g, "Lembrete de pausa periódico|Periodic break reminder", "Remind")
+	U.slider(g, "Lembrar a cada|Remind every", 5, 120, "RemindMin", nil, " min")
+	local lastRem = tick()
+	U.loop(1, function()
+		if X.timerEnd and tick() >= X.timerEnd then
+			X.timerEnd = nil
+			toast("⏰ Timer", "Acabou o tempo!|Time's up!", 6)
+			U.sfx("success")
+		end
+		if S.Remind and tick() - lastRem >= S.RemindMin * 60 then
+			lastRem = tick()
+			toast("☾ " .. "Pausa|Break", "Levante, beba água e descanse os olhos.|Stand up, drink water and rest your eyes.", 6)
+		end
+	end)
+
+	-- gráfico de Beli
+	U.section(sc, "Gráfico de Beli|Beli chart")
+	local ch = new("Frame", {Size = UDim2.new(1, 0, 0, 86), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(ch, "BackgroundColor3", "card")
+	stroke(ch, "line", 1)
+	txt({Size = UDim2.new(1, -20, 0, 14), Position = UDim2.fromOffset(10, 6), Text = "BELI GANHO A CADA 20 S|BELI GAINED EVERY 20 S", TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, Parent = ch}, false, "sub")
+	local cb = {}
+	for i = 1, 30 do
+		cb[i] = new("Frame", {Size = UDim2.new(1 / 30, -2, 0, 2), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new((i - 1) / 30, 1, 1, -8), BorderSizePixel = 0,
+			BackgroundColor3 = white, Parent = ch}, {U.corner(1)})
+		bind(cb[i], "BackgroundColor3", (i % 2 == 0) and "acc" or "acc2")
+	end
+	X.samples = {}
+	local lastB
+	U.loop(20, function()
+		local b = U.gv("Beli")
 		if not b then return end
-		GM.invoke("AddPoint", b[1], S.BuildPts)
-		GM.invoke("AddPoint", b[2], math.max(1, math.floor(S.BuildPts / 2)))
+		if lastB then
+			table.insert(X.samples, math.max(0, b - lastB))
+			while #X.samples > 30 do table.remove(X.samples, 1) end
+		end
+		lastB = b
+		local mx = 1
+		for _, v in ipairs(X.samples) do mx = math.max(mx, v) end
+		for i = 1, 30 do
+			local v = X.samples[#X.samples - 30 + i] or 0
+			U.tw(cb[i], 0.4, {Size = UDim2.new(1 / 30, -2, 0, 2 + (v / mx) * 56)})
+		end
+	end)
+	local b0
+	g = U.group(sc, "tools")
+	U.info(g, "Beli ganho|Beli gained", function()
+		b0 = b0 or U.gv("Beli")
+		local b = U.gv("Beli")
+		return (b and b0) and U.fmt(b - b0) or "—"
+	end)
+	U.info(g, "Beli por hora|Beli per hour", function()
+		b0 = b0 or U.gv("Beli")
+		local b = U.gv("Beli")
+		if not (b and b0) or tick() - t0 < 30 then return "—" end
+		return U.fmt((b - b0) / ((tick() - t0) / 3600))
 	end)
 
-	local sc = U.addPage("grind", "Grind", "✹")
-	section(sc, "Raid", "Escolhe o chip, inicia a raid e mata os mobs sozinho. Funciona no 2º e 3º mar.|Picks the chip, starts the raid and kills mobs. Works in Sea 2 and 3.")
-	local g = group(sc, "grind")
-	dropdown(g, "Chip", CHIPS, "RaidChip")
-	toggle(g, "Auto Raid", "RaidOn", nil, "Inicia, entra e mata os mobs da raid|Starts, enters and kills raid mobs")
-	toggle(g, "Iniciar automaticamente|Auto-start", "RaidAutoStart")
-	toggle(g, "Selecionar o chip antes de iniciar|Select the chip before starting", "RaidBuyChip")
-	button(g, "Iniciar a Raid agora|Start the Raid now", function() GM.startRaid() end, true)
-	button(g, "Ir até o botão da Raid|Go to the Raid button", function()
-		if not GM.goRaidButton() then toast("Raid", "Botão não encontrado neste mar.|Button not found in this sea.", 3) end
+	-- notas
+	U.section(sc, "Notas|Notes")
+	local nb = new("Frame", {Size = UDim2.new(1, 0, 0, 110), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(nb, "BackgroundColor3", "card")
+	stroke(nb, "line", 1)
+	pcall(function() if isfile and isfile("CelestHub_notes.txt") then S.Notes = readfile("CelestHub_notes.txt") end end)
+	local nbox = txt({Size = UDim2.new(1, -20, 1, -16), Position = UDim2.fromOffset(10, 8), Text = "", PlaceholderText = "Suas anotações...|Your notes...", MultiLine = true,
+		TextWrapped = true, ClearTextOnFocus = false, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = nb}, false, "text", "TextBox")
+	nbox.Text = S.Notes
+	bind(nbox, "PlaceholderColor3", "sub")
+	nbox.FocusLost:Connect(function()
+		S.Notes = nbox.Text:sub(1, 1500)
+		pcall(function() writefile("CelestHub_notes.txt", S.Notes) end)
 	end)
-	info(g, "Estado|Status", function() return R.inRaid and P("Em raid|In raid") or "—" end)
-	info(g, "Raids concluídas|Raids completed", function() return tostring(S.RaidCount) end)
-	section(sc, "Farm de materiais|Material farm", "Caça os mobs que dropam o material escolhido.|Hunts the mobs that drop the chosen material.")
-	g = group(sc, "grind")
-	dropdown(g, "Material", MATNAMES, "Material")
-	toggle(g, "Farm de material|Material farm", "MatOn")
-	info(g, "Mobs alvo|Target mobs", function() local m = MATS[S.Material] return m and table.concat(m, ", ") or "—" end)
-	section(sc, "Maestria|Mastery", "Farma com a arma escolhida até a maestria desejada.|Farms with the chosen weapon until the mastery goal.")
-	g = group(sc, "grind")
-	dropdown(g, "Tipo de arma|Weapon type", {"Blox Fruit", "Sword", "Melee", "Gun"}, "MastWeapon")
-	slider(g, "Maestria alvo|Mastery goal", 50, 600, "MastGoal")
-	toggle(g, "Farm de maestria|Mastery farm", "MastOn")
-	section(sc, "Build de status|Stat build")
-	g = group(sc, "grind")
-	dropdown(g, "Build", {"Melee", "Fruit", "Sword", "Gun", "Hybrid", "Tank"}, "Build")
-	slider(g, "Pontos por vez|Points per tick", 1, 10, "BuildPts")
-	toggle(g, "Distribuir pontos automaticamente|Auto-distribute points", "BuildOn")
-end)
 
-U.run(function()
-	task.delay(9, function() if alive then toast("Celest Hub", "v1.1 · Códigos, Raid, Galeria ✦|v1.1 · Codes, Raid, Gallery ✦", 4) end end)
-end)
+	-- perfis de configuração
+	U.section(sc, "Perfis de configuração|Config profiles", "Salva só a aparência (tema, fonte, efeitos, tag, sons, HUD). Nunca salva farm nem webhook.|Saves appearance only (theme, font, effects, tag, sounds, HUD). Never saves farming or webhook.")
+	local KEYS = {"Theme", "UseCustom", "AccR", "AccG", "AccB", "Font", "Glass", "ScalePct", "Compact", "OpenAnim", "CloseAnim", "AnimSpeed", "Stagger", "GlowPulse",
+		"Stars", "Shooting", "Nebula", "Constellation", "Corners", "Runes", "RuneReact", "ClickSparks", "ReducedMotion", "Sounds", "Volume", "IntroOn", "IntroStyle", "IntroTime",
+		"ProfFrame", "ProfBadge", "ProfBanner", "Quality", "ThemeCycle", "ThemeCycleSec", "T3Side", "T3Hud", "T3Text", "T3Color", "T3Depth", "T3Size", "T3Pos", "T3Tilt",
+		"NeonOn", "NeonMode", "NeonThick", "NeonSpeed", "AuroraOn", "ShineOn", "PartOn", "PartKind", "PartCount", "PartSpeed", "PartSize", "PartColor", "BlurOn", "BlurSize", "Trail",
+		"TagOn", "TagPreset", "TagCustom", "TagStyle", "TagColor", "TagSub", "TagHeight", "TagScale", "TagFloat", "TagIcon", "TagDist", "TagHideName",
+		"SndPack", "SndNotify", "HudOn", "HudFps", "HudPing", "HudClock", "HudSession", "HudMem", "HudAlpha", "HudScale"}
+	local RANGE = {ScalePct = {55, 120}, Glass = {0, 60}, Volume = {0, 100}, AccR = {0, 255}, AccG = {0, 255}, AccB = {0, 255}, AnimSpeed = {25, 400}, IntroTime = {3, 10},
+		ThemeCycleSec = {10, 300}, T3Depth = {2, 14}, T3Size = {18, 56}, NeonThick = {1, 6}, NeonSpeed = {0, 200}, PartCount = {4, 60}, PartSpeed = {5, 120}, PartSize = {6, 30},
+		BlurSize = {2, 30}, TagHeight = {15, 80}, TagScale = {60, 160}, TagDist = {0, 500}, HudAlpha = {0, 90}, HudScale = {60, 160}}
+	local function snap() local d = {} for _, k in ipairs(KEYS) do d[k] = S[k] end return d end
+	local function absorb(d)
+		local n = 0
+		for _, k in ipairs(KEYS) do
+			local v = d[k]
+			if v ~= nil and type(v) == type(S[k]) then
+				if type(v) == "number" then local r = RANGE[k] or {-1000, 1000} v = math.clamp(v, r[1], r[2])
+				elseif type(v) == "string" then v = v:sub(1, 30) end
+				S[k] = v
+				n = n + 1
+			end
+		end
+		pcall(function() setTheme(nil) end)
+		pcall(applyFont)
+		pcall(U.applyLayout)
+		pcall(U.applyGlass)
+		pcall(function() uis.Scale = S.ScalePct / 100 end)
+		pcall(U.refreshProfile)
+		X.t3dirty, X.tagDirty = true, true
+		if X.mark then X.mark() end
+		U.syncAll()
+		return n
+	end
+	local FILEP = "CelestHub_cfgprofiles.json"
+	local function loadP() local ok, d = pcall(function() return HS:JSONDecode(readfile(FILEP)) end) return (ok and type(d) == "table") and d or {} end
+	local function saveP(t) return pcall(function() writefile(FILEP, HS:JSONEncode(t)) end) end
+	g = U.group(sc, "tools")
+	local gl = U.group(sc, "tools")
+	local renderCP
+	renderCP = function()
+		U.clearGroup(gl)
+		local names = {}
+		for n in pairs(loadP()) do names[#names + 1] = n end
+		table.sort(names)
+		if #names == 0 then U.para(gl, "Nenhum perfil salvo ainda.|No saved profiles yet.") return end
+		for _, n in ipairs(names) do
+			U.rowItem(gl, n, {
+				{t = "Carregar|Load", w = 64, primary = true, cb = function()
+					local d = loadP()[n]
+					if type(d) == "table" then toast("Perfil|Profile", n .. " (" .. absorb(d) .. ")", 2.5) end
+				end},
+				{t = "✕", w = 30, cb = function() local t = loadP() t[n] = nil saveP(t) renderCP() end},
+			})
+		end
+	end
+	U.input(g, "Salvar perfil atual (Enter)|Save current profile (Enter)", "nome do perfil|profile name", function(t)
+		t = t:gsub("|", ""):sub(1, 20)
+		if t == "" then return end
+		local all = loadP()
+		all[t] = snap()
+		local ok = saveP(all)
+		toast("Perfil|Profile", ok and ("Salvo: |Saved: " .. t) or "Executor sem arquivos.|Executor can't save files.", 3)
+		renderCP()
+	end)
+	local outBox
+	U.button(g, "📤 Gerar código de compartilhamento|📤 Generate share code", function()
+		local code = "CHP1:" .. HS:JSONEncode(snap())
+		outBox.Text = code
+		local ok = pcall(function() setclipboard(code) end)
+		toast("Perfil|Profile", ok and "Código copiado!|Code copied!" or "Segure o texto para copiar.|Long-press the text to copy.", 3)
+	end)
+	local ob = new("Frame", {Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(ob, "BackgroundColor3", "card")
+	stroke(ob, "line", 1)
+	outBox = txt({Size = UDim2.new(1, -20, 1, -12), Position = UDim2.fromOffset(10, 6), Text = "", PlaceholderText = "O código aparece aqui|The code appears here", MultiLine = true, TextWrapped = true,
+		ClearTextOnFocus = false, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = ob}, false, "text", "TextBox")
+	bind(outBox, "PlaceholderColor3", "sub")
+	g = U.group(sc, "tools")
+	U.input(g, "Importar código (Enter)|Import code (Enter)", "CHP1:...", function(t)
+		t = (t:gsub("^%s*CHP1:", ""))
+		local ok, d = pcall(function() return HS:JSONDecode(t) end)
+		if not ok or type(d) ~= "table" then toast("Perfil|Profile", "Código inválido.|Invalid code.", 3) return end
+		toast("Perfil|Profile", "Importado: |Imported: " .. absorb(d), 3)
+	end)
+	renderCP()
+end)()
+
+------------------------------------------------------------------
+-- LIMPEZA AO DESCARREGAR
+------------------------------------------------------------------
+U.onUnload[#U.onUnload + 1] = function()
+	local X = U.X
+	pcall(function() X.tag.bb:Destroy() end)
+	pcall(function() X.blur:Destroy() end)
+	pcall(function() X.music:Stop() X.music:Destroy() end)
+	pcall(function() X.side3.root:Destroy() end)
+	pcall(function()
+		local h = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+		if h then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end
+	end)
+end
