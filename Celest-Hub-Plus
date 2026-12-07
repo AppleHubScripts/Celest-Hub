@@ -1,0 +1,2423 @@
+getgenv().CP1 = [==[
+------------------------------------------------------------------
+-- CELEST HUB PLUS · módulo A (Combate+ e Rotas)
+------------------------------------------------------------------
+local PL = {}
+local function PLX(name, fn)
+	local ok, e = pcall(fn)
+	if not ok then warn("[Celest Plus] " .. name .. " → " .. tostring(e)) end
+end
+
+PLX("defaults", function()
+	U.defaults({
+		FA = false, FAMode = "Net", FASpeed = "Fast", FARange = 60, FAMax = 8, FAAlways = false,
+		HitOn = false, HitSize = 30, FMOn = false, FMName = "", Stat2 = "Defense", StatAlt = false,
+		Wps = "",
+		PSnow = false, PCount = 40, PSize = 6, PSpeed = 60, PWind = 15, PSway = 14, PAlpha = 15, PColor = "White", PShape = "Dot", PFront = false,
+		HUD = false, ZoomFree = false, Adaptive = true, AdaptFPS = 22, AutoSave = false, Black = false,
+		KbFA = "None", KbAutoLevel = "None", KbFarm = "None", KbFly = "None", KbNoclip = "None", KbHide = "None", KbBlack = "None",
+	})
+end)
+PL.keys = {{"None", "Nenhuma|None"}, "F", "G", "H", "J", "K", "L", "Z", "X", "C", "V", "B", "N", "M", "One", "Two", "Three"}
+
+-- anti-AFK extra
+PLX("afk", function()
+	track(lp.Idled:Connect(function() pcall(function() VU:CaptureController(); VU:ClickButton1(Vector2.new()) end) end))
+end)
+
+------------------------------------------------------------------
+-- FAST ATTACK (estilo Redz)
+------------------------------------------------------------------
+PLX("fast", function()
+	local net = {}
+	local function getNet()
+		if net.a and net.a.Parent and net.h and net.h.Parent then return net.a, net.h end
+		local m = RepS:FindFirstChild("Modules")
+		local n = m and m:FindFirstChild("Net")
+		if n then net.a, net.h = n:FindFirstChild("RE/RegisterAttack"), n:FindFirstChild("RE/RegisterHit") end
+		return net.a, net.h
+	end
+	local function click() pcall(function() VU:CaptureController(); VU:ClickButton1(Vector2.new(900, 500)) end) end
+	local function targets()
+		local r, folder, list = GM.root(), workspace:FindFirstChild("Enemies"), {}
+		if not r or not folder then return list end
+		for _, m in ipairs(folder:GetChildren()) do
+			local h, mr = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
+			if h and mr and h.Health > 0 and (mr.Position - r.Position).Magnitude <= S.FARange then
+				list[#list + 1] = {m, mr}
+				if #list >= S.FAMax then break end
+			end
+		end
+		return list
+	end
+	function PL.netOk() local a, h = getNet() return a ~= nil and h ~= nil end
+	function PL.hit()
+		local list = targets()
+		if #list == 0 then return false end
+		local a, h = getNet()
+		if S.FAMode ~= "Click" and a and h then
+			pcall(function() a:FireServer(0); h:FireServer(list[1][2], list) end)
+		end
+		click()
+		if S.FAMode == "Triple" then click(); click() end
+		return true
+	end
+	local delays = {Normal = 0.12, Fast = 0.06, Ultra = 0.025}
+	task.spawn(function()
+		while alive do
+			task.wait(delays[S.FASpeed] or 0.06)
+			if S.FA and (S.FAAlways or S.AutoLevel or S.Farm or S.AutoBoss or S.AutoElite or S.FMOn) and not GM.safeUp then
+				if S.AutoEquip then pcall(GM.equip) end
+				pcall(PL.hit)
+			end
+		end
+	end)
+end)
+
+------------------------------------------------------------------
+-- HITBOX, FARM DE MOB ESPECÍFICO, STATUS ALTERNADO
+------------------------------------------------------------------
+PLX("hitbox", function()
+	U.loop(0.6, function()
+		if not S.HitOn then return end
+		local folder, r = workspace:FindFirstChild("Enemies"), GM.root()
+		if not folder or not r then return end
+		for _, m in ipairs(folder:GetChildren()) do
+			local mr = m:FindFirstChild("HumanoidRootPart")
+			if mr and (mr.Position - r.Position).Magnitude < 350 then
+				mr.Size = Vector3.new(S.HitSize, S.HitSize, S.HitSize)
+				mr.Transparency = 0.85
+				mr.CanCollide = false
+			end
+		end
+	end)
+	function PL.hitReset()
+		local folder = workspace:FindFirstChild("Enemies")
+		if not folder then return end
+		for _, m in ipairs(folder:GetChildren()) do
+			local mr = m:FindFirstChild("HumanoidRootPart")
+			if mr then mr.Size = Vector3.new(2, 2, 1); mr.Transparency = 1 end
+		end
+	end
+end)
+
+PLX("farmmob", function()
+	local base = GM.anyAuto
+	GM.anyAuto = function() return base() or S.FMOn end
+	U.loop(0.05, function()
+		if not S.FMOn or S.AutoLevel or not GM.root() then return end
+		if S.AutoEquip then GM.equip() end
+		local r, folder, name = GM.root(), workspace:FindFirstChild("Enemies"), S.FMName:lower()
+		if not folder then return end
+		local best, bd
+		for _, m in ipairs(folder:GetChildren()) do
+			local h, mr = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
+			if h and mr and h.Health > 0 and (name == "" or m.Name:lower():find(name, 1, true)) then
+				local d = (mr.Position - r.Position).Magnitude
+				if not bd or d < bd then best, bd = mr, d end
+			end
+		end
+		if best then GM.hoverTo(best.Position); GM.bring(best) end
+	end)
+	U.loop(1, function()
+		if S.AutoStats and S.StatAlt then GM.invoke("AddPoint", S.Stat2, S.StatPts) end
+	end)
+end)
+
+PLX("page_combat", function()
+	pcall(function() ORD.cb = 13 end)
+	local sc = U.addPage("cb", "Combate+|Combat+", "⚡")
+	U.section(sc, "Fast Attack (estilo Redz)|Fast Attack (Redz style)", "Golpeia todos os monstros próximos de uma vez. Se os remotes do jogo não forem encontrados, usa cliques rápidos.|Hits every nearby enemy at once. If the game remotes aren't found, it falls back to fast clicks.")
+	local g = U.group(sc, "cb")
+	U.toggle(g, "Fast Attack no farm|Fast Attack while farming", "FA", function(v)
+		if v then U.toast("Fast Attack", PL.netOk() and "Remotes encontrados.|Remotes found." or "Remotes não encontrados: usando cliques.|Remotes not found: using clicks.", 3) end
+	end)
+	U.dropdown(g, "Modo|Mode", {{"Net", "Net + Clique|Net + Click"}, {"Click", "Só clique|Click only"}, {"Triple", "Clique triplo|Triple click"}}, "FAMode")
+	U.dropdown(g, "Velocidade|Speed", {{"Normal", "Normal"}, {"Fast", "Rápido|Fast"}, {"Ultra", "Ultra"}}, "FASpeed")
+	U.slider(g, "Alcance|Range", 20, 150, "FARange", nil, " st")
+	U.slider(g, "Máx. de alvos por golpe|Max targets per hit", 1, 20, "FAMax")
+	U.toggle(g, "Atacar mesmo sem farm ligado|Attack even when not farming", "FAAlways")
+	U.info(g, "Remotes de ataque|Attack remotes", function() return PL.netOk() and "✔" or "✘" end)
+	U.button(g, "Testar ataque|Test attack", function()
+		local ok = PL.hit()
+		U.toast("Fast Attack", ok and "Golpe enviado!|Hit sent!" or "Nenhum monstro no alcance.|No enemy in range.", 2)
+	end, true)
+
+	U.section(sc, "Hitbox dos monstros|Enemy hitbox", "Aumenta a área de acerto dos monstros. Pode deixar alguns NPCs estranhos; desligue se algo bugar.|Enlarges enemy hit areas. Can make some NPCs act odd; turn it off if something glitches.")
+	g = U.group(sc, "cb")
+	U.toggle(g, "Aumentar hitbox|Enlarge hitbox", "HitOn", function(v) if not v then PL.hitReset() end end)
+	U.slider(g, "Tamanho|Size", 10, 80, "HitSize", nil, " st")
+
+	U.section(sc, "Farm de mob específico|Specific mob farm")
+	g = U.group(sc, "cb")
+	U.toggle(g, "Farmar este mob|Farm this mob", "FMOn")
+	U.input(g, "Nome do mob (parte do nome)|Mob name (part of it)", "ex: Bandit|e.g. Bandit", function(t)
+		S.FMName = t
+		U.toast("Farm+", t, 2)
+	end)
+	U.button(g, "Usar o mob da minha quest|Use my quest mob", function()
+		local e = GM.questFor(U.gv("Level") or 1)
+		if e then S.FMName = e.mob; U.toast("Farm+", e.mob, 2) else U.toast("Farm+", "Sem quest para o seu nível.|No quest for your level.", 2) end
+	end)
+	U.button(g, "Limpar (mais próximo)|Clear (nearest)", function() S.FMName = "" end)
+	U.info(g, "Alvo|Target", function() return S.FMName ~= "" and S.FMName or "—" end)
+
+	U.section(sc, "Status em 2 atributos|Two-stat split", "Funciona junto com o Auto Status do painel Auto.|Works together with Auto Stats on the Auto tab.")
+	g = U.group(sc, "cb")
+	U.dropdown(g, "Segundo status|Second stat", {"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}, "Stat2")
+	U.toggle(g, "Dividir pontos entre os dois|Split points between both", "StatAlt")
+end)
+
+------------------------------------------------------------------
+-- ROTAS: pontos salvos, coordenadas, jogadores, servidor
+------------------------------------------------------------------
+PLX("page_routes", function()
+	pcall(function() ORD.wp = 14 end)
+	local sc = U.addPage("wp", "Rotas|Routes", "➤")
+	local function load()
+		local list = {}
+		for entry in S.Wps:gmatch("[^;]+") do
+			local n, x, y, z = entry:match("^(.-),(-?[%d%.]+),(-?[%d%.]+),(-?[%d%.]+)$")
+			if n then list[#list + 1] = {n = n, v = Vector3.new(tonumber(x), tonumber(y), tonumber(z))} end
+		end
+		return list
+	end
+	local function save(list)
+		local p = {}
+		for _, w in ipairs(list) do p[#p + 1] = string.format("%s,%.1f,%.1f,%.1f", w.n, w.v.X, w.v.Y, w.v.Z) end
+		S.Wps = table.concat(p, ";")
+	end
+	local function travel(v)
+		task.spawn(function()
+			GM.manual = true
+			pcall(GM.goTo, CFrame.new(v + Vector3.new(0, 3, 0)))
+			GM.manual = false
+		end)
+	end
+	local lg
+	local function render()
+		U.clearGroup(lg)
+		local list = load()
+		if #list == 0 then U.para(lg, "Nenhum ponto salvo ainda.|No saved points yet.") end
+		for i, w in ipairs(list) do
+			U.rowItem(lg, w.n .. string.format("  (%d, %d, %d)", math.floor(w.v.X), math.floor(w.v.Y), math.floor(w.v.Z)), {
+				{t = "Ir|Go", primary = true, w = 44, cb = function() travel(w.v) end},
+				{t = "✕", w = 30, cb = function() local l = load(); table.remove(l, i); save(l); render() end},
+			})
+		end
+	end
+
+	U.section(sc, "Salvar posição|Save position")
+	local g = U.group(sc, "wp")
+	U.input(g, "Salvar aqui como|Save here as", "nome + Enter|name + Enter", function(t)
+		local r = GM.root()
+		if not r then return end
+		local l = load()
+		l[#l + 1] = {n = (t:gsub("[;,|]", "")), v = r.Position}
+		save(l); render()
+		U.toast("Rotas|Routes", "Ponto salvo.|Point saved.", 2)
+	end)
+	U.button(g, "Copiar minhas coordenadas|Copy my coordinates", function()
+		local r = GM.root()
+		if not r then return end
+		local s = string.format("%d, %d, %d", math.floor(r.Position.X), math.floor(r.Position.Y), math.floor(r.Position.Z))
+		pcall(function() setclipboard(s) end)
+		U.toast("Rotas|Routes", s, 3)
+	end)
+	U.section(sc, "Pontos salvos|Saved points")
+	lg = U.group(sc, "wp")
+	render()
+
+	U.section(sc, "Ir até|Go to")
+	g = U.group(sc, "wp")
+	U.input(g, "Coordenadas x, y, z|Coordinates x, y, z", "ex: 1000, 50, -300|e.g. 1000, 50, -300", function(t)
+		local x, y, z = t:match("(-?[%d%.]+)[,%s]+(-?[%d%.]+)[,%s]+(-?[%d%.]+)")
+		if not x then U.toast("Rotas|Routes", "Formato inválido.|Invalid format.", 2) return end
+		travel(Vector3.new(tonumber(x), tonumber(y), tonumber(z)))
+	end)
+	U.input(g, "Jogador (nome)|Player (name)", "nome + Enter|name + Enter", function(t)
+		t = t:lower()
+		for _, pl in ipairs(Players:GetPlayers()) do
+			local hr = pl ~= lp and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
+			if hr and (pl.Name:lower():find(t, 1, true) or pl.DisplayName:lower():find(t, 1, true)) then travel(hr.Position) return end
+		end
+		U.toast("Rotas|Routes", "Jogador não encontrado.|Player not found.", 2)
+	end)
+
+	U.section(sc, "Servidor|Server")
+	g = U.group(sc, "wp")
+	U.input(g, "Entrar por JobId|Join by JobId", "cole o JobId + Enter|paste JobId + Enter", function(t)
+		TPS:TeleportToPlaceInstance(game.PlaceId, (t:gsub("%s", "")), lp)
+	end)
+	U.button(g, "Copiar JobId deste servidor|Copy this server's JobId", function()
+		pcall(function() setclipboard(game.JobId) end)
+		U.toast("Servidor|Server", "JobId copiado.|JobId copied.", 2)
+	end)
+	U.button(g, "Servidor com poucos jogadores|Low-population server", function()
+		if not GM.hop() then U.toast("Servidor|Server", "Nenhum servidor encontrado.|No server found.", 3) end
+	end)
+	U.button(g, "Reentrar neste servidor|Rejoin this server", function() TPS:TeleportToPlaceInstance(game.PlaceId, game.JobId, lp) end)
+end)
+]==]
+local PART2 = [==[
+------------------------------------------------------------------
+-- CELEST HUB PLUS · módulo B (Plus, Atalhos, Dados)
+------------------------------------------------------------------
+PLX("themes_add", function()
+	local d = {
+		Sakura = Th("#1a0f16", "#22141d", "#2c1a26", "#47283d", "#ffeaf4", "#c096ad", "#573348", "#170a11", "#ff8fc8", "#c79bff"),
+		Neon = Th("#07070f", "#0b0b18", "#10101f", "#1f1f3d", "#eaffff", "#7f86b3", "#262648", "#05050c", "#00f0ff", "#ff3df2"),
+		Ocean = Th("#06121a", "#0a1a25", "#0f2431", "#17394d", "#e2f6ff", "#79a9c2", "#1f4a61", "#050f16", "#2ec5ff", "#5b7cff"),
+		Sunset = Th("#1a0e12", "#22131a", "#2d1a22", "#4a2a35", "#fff0ea", "#c79a96", "#5a3342", "#180a0d", "#ff8a5b", "#ff4f7a"),
+		Mint = Th("#eef8f4", "#e0efe9", "#ffffff", "#cfe3da", "#17302a", "#5f7f75", "#c3dbd1", "#ffffff", "#18b98a", "#3fa7ff"),
+		Rose = Th("#fdf0f3", "#f7e1e7", "#ffffff", "#ecd0d8", "#35151f", "#8e6672", "#e6c8d0", "#ffffff", "#ff5c8a", "#ff9a6b"),
+		Mono = Th("#0e0e0f", "#141415", "#1b1b1d", "#2a2a2d", "#f1f1f3", "#8b8b92", "#35353a", "#0a0a0b", "#e6e6ea", "#a5a5ad"),
+		Crimson = Th("#12080a", "#1a0c0f", "#241114", "#3b1a20", "#fff0f1", "#b98c90", "#4a252b", "#0e0507", "#ff3b4e", "#ff8a3d"),
+	}
+	for n, t in pairs(d) do THEMES[n] = t end
+end)
+
+------------------------------------------------------------------
+-- NEVE / PARTÍCULAS
+------------------------------------------------------------------
+PLX("snow", function()
+	local holder = new("Frame", {Name = "PlusSnow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0, Visible = false, Parent = root})
+	local parts = {}
+	local GLY = {Snow = "❄", Star = "✦", Heart = "♥"}
+	local function mk()
+		local g = GLY[S.PShape]
+		local o
+		if g then
+			o = new("TextLabel", {BackgroundTransparency = 1, Text = g, Font = Enum.Font.GothamBold, TextColor3 = white, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), Parent = holder})
+		else
+			o = new("Frame", {BackgroundColor3 = white, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Parent = holder})
+			if S.PShape == "Dot" then new("UICorner", {CornerRadius = UDim.new(1, 0), Parent = o}) end
+		end
+		return {o = o, g = g ~= nil, x = math.random() * W, y = math.random() * H2, v = 0.6 + math.random() * 0.8, sf = 0.6 + math.random() * 0.9,
+			af = math.random() * 0.25, ph = math.random() * 6.28, ss = 0.5 + math.random() * 1.5, rs = (math.random() - 0.5) * 120}
+	end
+	function PL.snowRebuild()
+		for _, p in ipairs(parts) do pcall(function() p.o:Destroy() end) end
+		parts = {}
+		for _ = 1, S.PCount do parts[#parts + 1] = mk() end
+	end
+	function PL.snowCount()
+		while #parts < S.PCount do parts[#parts + 1] = mk() end
+		while #parts > S.PCount do local p = table.remove(parts); pcall(function() p.o:Destroy() end) end
+	end
+	if S.PSnow then PL.snowRebuild() end
+	U.onFrame(function(dt, t)
+		holder.Visible = S.PSnow and shown
+		holder.ZIndex = S.PFront and 60 or 0
+		if not holder.Visible then return end
+		local n = math.max(#parts, 1)
+		for i, p in ipairs(parts) do
+			p.y = p.y + S.PSpeed * p.v * dt
+			p.x = p.x + S.PWind * p.v * dt
+			if p.y > H2 + 12 then p.y = -12; p.x = math.random() * W end
+			if p.x > W + 12 then p.x = -12 elseif p.x < -12 then p.x = W + 12 end
+			local s = math.max(S.PSize * p.sf, 1)
+			local col = white
+			if S.PColor == "Accent" then col = T.acc elseif S.PColor == "Rainbow" then col = Color3.fromHSV((t * 0.15 + i / n) % 1, 0.55, 1) end
+			local tr = math.clamp(S.PAlpha / 100 + p.af, 0, 0.95)
+			p.o.Position = UDim2.fromOffset(p.x + math.sin(t * p.ss + p.ph) * S.PSway, p.y)
+			if p.g then
+				p.o.Size = UDim2.fromOffset(s * 3, s * 3); p.o.TextSize = s * 2.4; p.o.TextColor3 = col; p.o.TextTransparency = tr
+				p.o.Rotation = (p.o.Rotation + p.rs * dt) % 360
+			else
+				p.o.Size = UDim2.fromOffset(s, s); p.o.BackgroundColor3 = col; p.o.BackgroundTransparency = tr
+			end
+		end
+	end)
+end)
+
+------------------------------------------------------------------
+-- HUD FLUTUANTE, TELA PRETA, DESEMPENHO ADAPTATIVO
+------------------------------------------------------------------
+PLX("hud", function()
+	local hud = new("Frame", {Size = UDim2.fromOffset(180, 64), Position = UDim2.new(0, 12, 0, 64), BackgroundColor3 = T.card, BackgroundTransparency = 0.2,
+		Visible = false, ZIndex = 80, Active = true, Parent = gui}, {corner(10)})
+	bind(hud, "BackgroundColor3", "card"); stroke(hud, "acc", 1)
+	local tx = txt({Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), Text = "", TextSize = 10, TextXAlignment = XL,
+		TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 81, Parent = hud}, true)
+	U.makeDrag(hud, hud)
+	U.loop(1, function()
+		hud.Visible = S.HUD
+		if not S.HUD then return end
+		local ping = 0
+		pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
+		local lv = U.gv("Level")
+		tx.Text = string.format("Lv %s  •  %d FPS  •  %dms\nBeli/h: %s\n%s %s", lv and U.fmt(lv) or "—", U.fps or 0, ping,
+			U.fmt(GM.rate("Beli")), P("Sessão|Session"), GM.clock(tick() - t0))
+	end)
+end)
+
+PLX("perf", function()
+	local f = new("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), Text = "", AutoButtonColor = false, Visible = false, ZIndex = 400, Parent = gui})
+	new("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = Color3.fromRGB(80, 84, 110), ZIndex = 401,
+		Text = "Celest Plus  ✦  " .. P("economia ativa • toque 2x para voltar|power saving • tap twice to exit"), Parent = f})
+	function PL.setBlack(on)
+		f.Visible = on
+		pcall(function() RS:Set3dRenderingEnabled(not on) end)
+	end
+	local last = 0
+	f.MouseButton1Click:Connect(function()
+		if tick() - last < 0.6 then S.Black = false; PL.setBlack(false); U.syncAll() end
+		last = tick()
+	end)
+	U.onUnload[#U.onUnload + 1] = function() pcall(function() RS:Set3dRenderingEnabled(true) end) end
+
+	local born = tick()
+	U.loop(3, function()
+		if not S.Adaptive or tick() - born < 25 or not U.fps or U.fps <= 0 then return end
+		if U.fps < S.AdaptFPS and (S.Stars or S.Nebula or S.Runes or S.Shooting or S.PSnow or S.Constellation) then
+			S.Stars, S.Nebula, S.Runes, S.Shooting, S.PSnow, S.Constellation = false, false, false, false, false, false
+			U.syncAll()
+			U.toast("Desempenho|Performance", "FPS baixo: decorações desligadas.|Low FPS: decorations turned off.", 4)
+		end
+	end)
+
+	function PL.ultra()
+		pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
+		Lighting.GlobalShadows = false
+		local n = 0
+		for _, d in ipairs(workspace:GetDescendants()) do
+			n = n + 1
+			if n % 2500 == 0 then task.wait() end
+			if d:IsA("BasePart") then d.Material = Enum.Material.SmoothPlastic; d.CastShadow = false
+			elseif d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 1
+			elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") then d.Enabled = false end
+		end
+		U.toast("FPS", "Ultra desempenho aplicado.|Ultra performance applied.", 3)
+	end
+end)
+
+function PL.randomTheme()
+	local h, C = math.random(), Color3.fromHSV
+	THEMES.Random = {bg = C(h, 0.5, 0.08):ToHex(), side = C(h, 0.45, 0.11):ToHex(), card = C(h, 0.4, 0.15):ToHex(), line = C(h, 0.4, 0.25):ToHex(),
+		text = C(h, 0.06, 0.98):ToHex(), sub = C(h, 0.25, 0.7):ToHex(), off = C(h, 0.4, 0.3):ToHex(), dark = C(h, 0.6, 0.06):ToHex(),
+		acc = C(h, 0.6, 1):ToHex(), acc2 = C((h + 0.12) % 1, 0.6, 1):ToHex()}
+	S.UseCustom = false
+	setTheme("Random")
+end
+
+------------------------------------------------------------------
+-- PÁGINA PLUS
+------------------------------------------------------------------
+PLX("page_plus", function()
+	pcall(function() ORD.plus = 17 end)
+	local sc = U.addPage("plus", "Plus", "✚")
+	U.section(sc, "Neve e partículas|Snow & particles")
+	local g = U.group(sc, "plus")
+	U.toggle(g, "Partículas ligadas|Particles on", "PSnow", function(v) if v then PL.snowRebuild() end end)
+	U.slider(g, "Quantidade|Amount", 0, 120, "PCount", function() PL.snowCount() end)
+	U.slider(g, "Tamanho|Size", 2, 16, "PSize")
+	U.slider(g, "Velocidade|Speed", 10, 300, "PSpeed")
+	U.slider(g, "Vento (lado)|Wind (sideways)", -120, 120, "PWind")
+	U.slider(g, "Balanço|Sway", 0, 50, "PSway")
+	U.slider(g, "Transparência|Transparency", 0, 90, "PAlpha", nil, "%")
+	U.dropdown(g, "Cor|Color", {{"White", "Branco|White"}, {"Accent", "Destaque|Accent"}, {"Rainbow", "Arco-íris|Rainbow"}}, "PColor")
+	U.dropdown(g, "Formato|Shape", {{"Dot", "Bolinha|Dot"}, {"Square", "Quadrado|Square"}, {"Snow", "Neve ❄|Snow ❄"}, {"Star", "Estrela ✦|Star ✦"}, {"Heart", "Coração ♥|Heart ♥"}}, "PShape", function() PL.snowRebuild() end)
+	U.toggle(g, "Na frente do conteúdo|In front of content", "PFront")
+	U.button(g, "Recriar partículas|Rebuild particles", function() PL.snowRebuild() end)
+
+	U.section(sc, "Temas extras|Extra themes")
+	local grid = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = ord(sc), Parent = sc},
+		{new("UIGridLayout", {CellSize = UDim2.fromOffset(98, 46), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder})})
+	local strokes = {}
+	for _, name in ipairs({"Sakura", "Neon", "Ocean", "Sunset", "Mint", "Rose", "Mono", "Crimson"}) do
+		local th = THEMES[name]
+		local b = new("TextButton", {BackgroundColor3 = H(th.bg), Text = "", AutoButtonColor = false, Parent = grid}, {corner(7)})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 8), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = white, BorderSizePixel = 0, Parent = b},
+			{corner(4), new("UIGradient", {Color = ColorSequence.new(H(th.acc), H(th.acc2))})})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 19), BackgroundColor3 = H(th.card), BorderSizePixel = 0, Parent = b}, {corner(3)})
+		new("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 27), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = H(th.text), Parent = b})
+		strokes[name] = new("UIStroke", {Color = H(th.acc), Thickness = 2, Enabled = (S.Theme == name), Parent = b})
+		b.MouseButton1Click:Connect(function()
+			U.sfx("click")
+			S.UseCustom = false
+			setTheme(name)
+			for n, s in pairs(strokes) do s.Enabled = (n == name) end
+		end)
+	end
+	g = U.group(sc, "plus")
+	U.button(g, "🎲 Tema aleatório|🎲 Random theme", function() PL.randomTheme() end, true)
+
+	U.section(sc, "Janelas e câmera|Widgets & camera")
+	g = U.group(sc, "plus")
+	U.toggle(g, "HUD flutuante (arraste para mover)|Floating HUD (drag to move)", "HUD")
+	U.toggle(g, "Zoom da câmera livre|Unlimited camera zoom", "ZoomFree", function(v) lp.CameraMaxZoomDistance = v and 5000 or 128 end)
+	U.input(g, "Observar jogador|Spectate player", "nome + Enter|name + Enter", function(t)
+		t = t:lower()
+		for _, pl in ipairs(Players:GetPlayers()) do
+			if pl ~= lp and pl.Character and (pl.Name:lower():find(t, 1, true) or pl.DisplayName:lower():find(t, 1, true)) then
+				local h = pl.Character:FindFirstChildOfClass("Humanoid")
+				if h then cam.CameraSubject = h; U.toast("Observar|Spectate", pl.DisplayName, 2) return end
+			end
+		end
+		U.toast("Observar|Spectate", "Jogador não encontrado.|Player not found.", 2)
+	end)
+	U.button(g, "Parar de observar|Stop spectating", function() local h = GM.hum() if h then cam.CameraSubject = h end end)
+	if S.ZoomFree then lp.CameraMaxZoomDistance = 5000 end
+
+	U.section(sc, "Desempenho|Performance")
+	g = U.group(sc, "plus")
+	U.toggle(g, "Modo adaptativo (desliga decorações se o FPS cair)|Adaptive mode (drops decorations on low FPS)", "Adaptive")
+	U.slider(g, "FPS mínimo|Minimum FPS", 10, 40, "AdaptFPS")
+	U.toggle(g, "Tela preta para farm AFK|Black screen for AFK farming", "Black", function(v) PL.setBlack(v) end)
+	U.button(g, "Ultra desempenho (menos lag)|Ultra performance (less lag)", function() PL.ultra() end)
+
+	U.section(sc, "Sobre o Plus|About Plus")
+	g = U.group(sc, "plus")
+	U.info(g, "Versão Plus|Plus version", function() return "1.0" end)
+	U.info(g, "Fast Attack", function() return S.FA and "ON" or "OFF" end)
+end)
+
+------------------------------------------------------------------
+-- ATALHOS
+------------------------------------------------------------------
+PLX("page_keys", function()
+	pcall(function() ORD.keys = 15 end)
+	local sc = U.addPage("keys", "Atalhos|Hotkeys", "⌘")
+	local acts = {
+		{"Fast Attack", "KbFA", function() S.FA = not S.FA end},
+		{"Auto Level", "KbAutoLevel", function() S.AutoLevel = not S.AutoLevel end},
+		{"Auto Farm", "KbFarm", function() S.Farm = not S.Farm end},
+		{"Voar|Fly", "KbFly", function() S.Fly = not S.Fly end},
+		{"Noclip", "KbNoclip", function() S.Noclip = not S.Noclip end},
+		{"Tela preta|Black screen", "KbBlack", function() S.Black = not S.Black; PL.setBlack(S.Black) end},
+		{"Mostrar/ocultar hub|Show/hide hub", "KbHide", function() U.setShown(not shown) end},
+	}
+	U.section(sc, "Atalhos de teclado (PC)|Keyboard hotkeys (PC)")
+	local g = U.group(sc, "keys")
+	for _, a in ipairs(acts) do U.dropdown(g, a[1], PL.keys, a[2]) end
+	track(UIS.InputBegan:Connect(function(i, gp)
+		if gp then return end
+		local kn = i.KeyCode.Name
+		if kn == "Unknown" then return end
+		for _, a in ipairs(acts) do
+			if S[a[2]] ~= "None" and S[a[2]] == kn then
+				pcall(a[3])
+				U.syncAll()
+				U.toast("Atalho|Hotkey", a[1], 1.5)
+			end
+		end
+	end))
+end)
+
+------------------------------------------------------------------
+-- DADOS: exportar, importar, perfis, auto-salvar
+------------------------------------------------------------------
+PLX("page_data", function()
+	pcall(function() ORD.data = 16 end)
+	local sc = U.addPage("data", "Dados+|Data+", "☰")
+	local function snapshot() return HS:JSONEncode(S) end
+	local function apply(json)
+		local d = HS:JSONDecode(json)
+		for k, v in pairs(d) do
+			if S[k] ~= nil and type(S[k]) == type(v) then S[k] = v end
+		end
+		setTheme(nil)
+		pcall(applyFont); pcall(U.applyGlass); pcall(U.applyLayout); pcall(U.refreshProfile)
+		if PL.snowRebuild then PL.snowRebuild() end
+		U.syncAll()
+	end
+	U.section(sc, "Exportar e importar|Export & import")
+	local g = U.group(sc, "data")
+	U.button(g, "Copiar configuração (JSON)|Copy settings (JSON)", function()
+		local ok = pcall(function() setclipboard(snapshot()) end)
+		U.toast("Dados|Data", ok and "Copiado!|Copied!" or "Seu executor não tem setclipboard.|Your executor has no setclipboard.", 3)
+	end, true)
+	U.button(g, "Importar da área de transferência|Import from clipboard", function()
+		local ok = pcall(function() apply(getclipboard()) end)
+		U.toast("Dados|Data", ok and "Importado!|Imported!" or "Não consegui ler a área de transferência.|Couldn't read the clipboard.", 3)
+	end)
+	U.toggle(g, "Salvar sozinho a cada 60s|Auto-save every 60s", "AutoSave")
+	U.loop(60, function()
+		if S.AutoSave then pcall(function() writefile(FILE, snapshot()) end) end
+	end)
+
+	U.section(sc, "Perfis (3 slots)|Profiles (3 slots)")
+	g = U.group(sc, "data")
+	for n = 1, 3 do
+		local file = "CelestHub_slot" .. n .. ".json"
+		U.rowItem(g, P("Perfil |Profile ") .. n, {
+			{t = "Salvar|Save", w = 56, cb = function()
+				local ok = pcall(function() writefile(file, snapshot()) end)
+				U.toast("Perfil|Profile", ok and ("Salvo no slot " .. n) or "Não foi possível salvar.|Couldn't save.", 2)
+			end},
+			{t = "Carregar|Load", primary = true, w = 62, cb = function()
+				local ok = pcall(function() apply(readfile(file)) end)
+				U.toast("Perfil|Profile", ok and ("Slot " .. n .. " carregado!") or "Slot vazio.|Empty slot.", 2)
+			end},
+		})
+	end
+
+	U.section(sc, "Resumo|Summary")
+	g = U.group(sc, "data")
+	U.button(g, "Enviar resumo da sessão ao webhook|Send session summary to webhook", function()
+		U.toast("Webhook", GM.webhook and "Enviando...|Sending...", 2)
+		GM.summary()
+	end)
+end)
+
+PLX("hello", function()
+	task.delay((S.IntroOn and S.IntroTime or 0) + 4, function()
+		pcall(U.toast, "Celest Plus", "Combate+, Rotas, Plus e Atalhos carregados ✦|Combat+, Routes, Plus and Hotkeys loaded ✦", 4)
+	end)
+end)
+]==]
+
+------------------------------------------------------------------
+-- LOADER: baixa o Celest Hub, corrige o bug do RepS e anexa o Plus
+------------------------------------------------------------------
+local g = getgenv()
+if not g.CP1 then warn("Celest Hub Plus: execute a PARTE 1 primeiro.") return end
+local URL = "https://raw.githubusercontent.com/AppleHubScripts/Celest-Hub/refs/heads/main/Celest-Hub-By-Vtzin"
+local okGet, src = pcall(function() return game:HttpGet(URL) end)
+if not okGet or type(src) ~= "string" or #src < 2000 then
+	warn("Celest Hub Plus: não consegui baixar o Celest Hub → " .. tostring(src))
+	return
+end
+local function rep(s, a, b)
+	local i, j = s:find(a, 1, true)
+	if not i then return s end
+	return s:sub(1, i - 1) .. b .. s:sub(j + 1)
+end
+src = rep(src, 'game:GetService("RepS") or ', "")
+src = rep(src, 'local word = "CELEST HUB"', 'local word = "CELEST PLUS"')
+src = rep(src, 'Text = "CELEST HUB"', 'Text = "CELEST PLUS"')
+src = rep(src, 'function() return "1.0" end', 'function() return "Plus 1.0" end')
+src = src:gsub("%s+$", "")
+if src:sub(-6) == "return" then src = src:sub(1, -7) end
+local plus = g.CP1 .. "\n" .. PART2
+g.CP1 = nil
+local fn, err = loadstring(src .. "\n" .. plus)
+if not fn then
+	warn("Celest Hub Plus: erro ao montar o Plus (" .. tostring(err) .. "). Abrindo o Celest Hub sem o Plus.")
+	fn, err = loadstring(src)
+end
+if not fn then warn("Celest Hub Plus: erro no Celest Hub original → " .. tostring(err)) return end
+local ok, e = pcall(fn)
+if not ok then warn("Celest Hub Plus: erro ao executar → " .. tostring(e)) end
+--// ============================================================
+--// CELEST HUB PLUS · loader
+--// Baixa o Celest Hub, encaixa o Plus no final e executa tudo junto.
+--// ============================================================
+local HUB_URL = "https://raw.githubusercontent.com/AppleHubScripts/Celest-Hub/refs/heads/main/Celest-Hub"
+
+local PLUS = [==[
+-- ===== CELEST PLUS =====
+if not (U and U.addPage and U.defaults and THEMES and THEME_ORDER and setTheme and fnt and syncs and ORD and repaints and GM and groups and pages and drags and deco) then
+	warn("[Celest Plus] Estrutura do Celest Hub não reconhecida.")
+	return
+end
+U.run = function(f) local ok, e = pcall(f) if not ok then warn("[Celest Plus] " .. tostring(e)) end end
+
+U.defaults({
+	Quality = "High", AutoQuality = true, FpsCapOn = false, FpsCap = 60,
+	ThemeCycle = false, ThemeCycleSec = 60, ThemeAuto = false, DayTheme = "Dawn", NightTheme = "Celeste",
+	T3Side = true, T3Hud = false, T3Text = "CELEST HUB", T3Color = "Tema", T3Depth = 6, T3Size = 30, T3Pos = "Top", T3Tilt = true,
+	NeonOn = true, NeonMode = "Tema", NeonThick = 2, NeonSpeed = 50, AuroraOn = true, ShineOn = false,
+	PartOn = true, PartKind = "Estrelas", PartCount = 22, PartSpeed = 30, PartSize = 12, PartColor = "Tema",
+	BlurOn = false, BlurSize = 14, Trail = false,
+	Parallax = true, ParallaxAmt = 10, TitleType = true, CardHover = true, PageAnim = "Slide", PanelFloat = true,
+	AutoDim = false, DimSec = 8, DimPct = 45, LockPanel = false, PanelRadius = 10,
+	TagOn = true, TagPreset = "Celest User", TagCustom = "", TagStyle = "Pill", TagColor = "Preset", TagSub = "Name", TagHeight = 25, TagScale = 100,
+	TagFloat = true, TagIcon = true, TagDist = 0, TagHideName = false,
+	SndPack = "Celest", SndNotify = true, SndHover = true, SndClickId = "", SndNotifyId = "", MusicId = "", MusicVol = 50, MusicLoop = true, Playlist = "",
+	HudOn = false, HudFps = true, HudPing = true, HudClock = true, HudSession = false, HudMem = false, HudAlpha = 30, HudScale = 100,
+	Notes = "", Remind = false, RemindMin = 20, PanicKey = "End", PanicSec = 8,
+	DockOn = false, Dock = "Fly,Noclip,Farm", DockVert = false, DockSize = 100, DockAlpha = 20, DockPick = "Fly",
+	Binds = "", BindFeat = "Fly", BindKey = "F",
+	BossNotify = true, MoonNotify = true, AutoBerry = false, AutoRace = false, RandFruit = false, RandFruitMin = 30,
+})
+U.X = {}
+brandSub.Text = "Blox Fruits Edition • Plus"
+
+------------------------------------------------------------------
+-- 1) NÚCLEO: cores, temas, fontes, qualidade
+------------------------------------------------------------------
+U.run(function()
+	local X, S, T = U.X, U.S, U.T
+	local white = Color3.new(1, 1, 1)
+	function X.cnt(f) local n = (f:GetAttribute("n") or 0) + 1 f:SetAttribute("n", n) return n end
+	X.PC = {Branco = white, Dourado = Color3.fromRGB(255, 210, 90), Rosa = Color3.fromRGB(255, 130, 200), Ciano = Color3.fromRGB(110, 230, 255),
+		Verde = Color3.fromRGB(110, 255, 160), ["Lilás"] = Color3.fromRGB(190, 150, 255)}
+	X.MODE_OPTS = {{"Tema", "Tema|Theme"}, {"Arco-íris", "Arco-íris|Rainbow"}, {"Branco", "Branco|White"}, {"Dourado", "Dourado|Gold"},
+		{"Rosa", "Rosa|Pink"}, {"Ciano", "Ciano|Cyan"}, {"Verde", "Verde|Green"}, {"Lilás", "Lilás|Lilac"}}
+	do
+		local k = {}
+		for i = 0, 6 do k[#k + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((i % 6) / 6, 0.65, 1)) end
+		X.RAINBOW = ColorSequence.new(k)
+	end
+	function X.seq(mode)
+		if mode == "Tema" then
+			return ColorSequence.new({ColorSequenceKeypoint.new(0, T.acc), ColorSequenceKeypoint.new(0.5, T.acc2), ColorSequenceKeypoint.new(1, T.acc)})
+		elseif mode == "Arco-íris" then return X.RAINBOW end
+		return ColorSequence.new(X.PC[mode] or white)
+	end
+	function X.col(mode, off)
+		off = off or 0
+		if mode == "Tema" then return T.acc:Lerp(T.acc2, off % 1)
+		elseif mode == "Arco-íris" then return Color3.fromHSV((tick() * 0.12 + off) % 1, 0.6, 1) end
+		return X.PC[mode] or white
+	end
+
+	-- rastreio de entrada (toque/mouse) usado por parallax, título 3D e auto-dim
+	X.lastIn = tick()
+	track(UIS.InputChanged:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch then X.pt, X.ptt = Vector2.new(i.Position.X, i.Position.Y), tick() end
+		if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then X.lastIn = tick() end
+	end))
+	track(UIS.InputBegan:Connect(function() X.lastIn = tick() end))
+
+	-- 28 temas novos (só entram se ainda não existirem)
+	local NEW = {
+		{"Midnight", "#06070d", "#090b14", "#0e111d", "#1a2036", "#e6e9f5", "#7a84a6", "#222a45", "#05060b", "#6c8cff", "#8d6cff"},
+		{"Crimson", "#13070a", "#1a0a0e", "#240d13", "#431923", "#ffe9ec", "#b87982", "#51202b", "#0f0507", "#ff3b5c", "#ff7a45"},
+		{"Frost", "#0b1318", "#0f1a21", "#14232c", "#213a47", "#eaf8ff", "#85aebf", "#2a4655", "#091016", "#9fe7ff", "#c8d8ff"},
+		{"Matrix", "#020a04", "#051108", "#08190c", "#10351b", "#d9ffe5", "#5fa174", "#154224", "#010603", "#2cff6a", "#a6ff3b"},
+		{"Sunset", "#180c10", "#1f1015", "#2a1519", "#4a2326", "#fff0e6", "#c4917f", "#5a2d2d", "#140a0a", "#ff8a4c", "#ff4f8b"},
+		{"Ocean", "#06121c", "#091a28", "#0d2335", "#173a56", "#e4f4ff", "#78a9cc", "#1f4a6b", "#050f17", "#2ea8ff", "#3ee0c8"},
+		{"Gold", "#14110a", "#1a160d", "#241e12", "#43371c", "#fff6dc", "#bfa970", "#52431f", "#100d06", "#ffd24a", "#ffa63a"},
+		{"Obsidian", "#0a0a0a", "#0f0f0f", "#151515", "#262626", "#f0f0f0", "#8a8a8a", "#303030", "#080808", "#ffffff", "#b0b0b0"},
+		{"Candy", "#fff1f6", "#ffe3ee", "#ffffff", "#f6c9da", "#3a1c2a", "#9a6a80", "#efc0d3", "#ffffff", "#ff5fa2", "#8b6bff"},
+		{"Sakura", "#1a1017", "#20141c", "#291a24", "#3d2535", "#fff0f6", "#b88aa2", "#4a2c3e", "#1a0a12", "#ff8fc0", "#ffb3d6"},
+		{"Matcha", "#0f1510", "#131b14", "#19231b", "#28392b", "#eef8ea", "#86a27f", "#314635", "#0b140c", "#9be37a", "#d6f06a"},
+		{"Royal", "#0b0b1f", "#10102b", "#171740", "#26266b", "#ecebff", "#8785c9", "#2f2f78", "#090920", "#7c6cff", "#4fa2ff"},
+		{"Ember", "#150a07", "#1c0e0a", "#26130e", "#40221a", "#ffeee6", "#bf8f7e", "#522b20", "#140704", "#ff6a3d", "#ffb03d"},
+		{"Glacier", "#09141c", "#0d1b25", "#12242f", "#1e3a4b", "#e8f7ff", "#7fb0c8", "#28485c", "#07121a", "#5ad1ff", "#9ee7ff"},
+		{"Mocha", "#17110e", "#1d1612", "#261c17", "#3b2c24", "#f6ece3", "#b39a86", "#4a372c", "#150d09", "#d4a373", "#e9c9a0"},
+		{"Neon", "#0a0a12", "#0f0f1b", "#151526", "#26264a", "#ffffff", "#8a8ab8", "#2e2e5a", "#07070f", "#39ff9c", "#00d9ff"},
+		{"Void", "#000000", "#060608", "#0c0c10", "#1a1a22", "#ececf4", "#6e6e86", "#25252f", "#000000", "#a78bfa", "#22d3ee"},
+		{"Cherry", "#17090d", "#1e0d12", "#281218", "#43202a", "#ffeef2", "#c08a98", "#542533", "#14060a", "#ff4d6d", "#ff8fa3"},
+		{"Peacock", "#051416", "#081b1e", "#0d2528", "#164247", "#e3fbfb", "#72a9ad", "#1f5359", "#041214", "#00d4c8", "#3b82f6"},
+		{"Twilight", "#120d24", "#181030", "#20173f", "#342666", "#f0ecff", "#9a90c8", "#40308a", "#0f0a20", "#ff9a3c", "#8f6cff"},
+		{"Mono", "#0f0f0f", "#151515", "#1c1c1c", "#2b2b2b", "#fafafa", "#888888", "#383838", "#0a0a0a", "#f5f5f5", "#a3a3a3"},
+		{"Blood", "#0d0000", "#150303", "#1f0707", "#381010", "#ffeaea", "#b07070", "#4a1515", "#0a0000", "#e60000", "#ff5a36"},
+		{"Abyss", "#040a14", "#07101e", "#0c192d", "#15294a", "#e3efff", "#6f89b5", "#1e3a68", "#030812", "#3b82f6", "#06b6d4"},
+		{"Toxic", "#0a1405", "#0f1c08", "#162a0d", "#264616", "#efffdc", "#86ae60", "#305a1a", "#081004", "#a3ff00", "#2bd600"},
+		{"Plum", "#170a1c", "#1e0f24", "#28142f", "#43224d", "#fbeaff", "#b48ac0", "#55296a", "#12071a", "#d946ef", "#8b5cf6"},
+		{"Lilac", "#f6f0ff", "#e9defb", "#ffffff", "#d9cbf0", "#24123d", "#7d6a9e", "#cdbfe6", "#ffffff", "#8b5cf6", "#ec4899"},
+		{"Peach", "#fff4ec", "#ffe5d4", "#ffffff", "#f2cdb4", "#3a1d0e", "#a07258", "#e8c9b2", "#ffffff", "#ff7a45", "#ff4d8d"},
+		{"Cloud", "#f3f6fb", "#e3e9f4", "#ffffff", "#d3dcec", "#14213d", "#66779a", "#c7d2e6", "#ffffff", "#2563eb", "#06b6d4"},
+	}
+	X.newThemes = {}
+	for _, t in ipairs(NEW) do
+		if not THEMES[t[1]] then
+			THEMES[t[1]] = Th(table.unpack(t, 2))
+			THEME_ORDER[#THEME_ORDER + 1] = t[1]
+			X.newThemes[#X.newThemes + 1] = t[1]
+		end
+	end
+
+	-- 27 fontes novas
+	for _, f in ipairs({{"Gotham", "Gotham", "GothamBold"}, {"Source", "SourceSans", "SourceSansBold"}, {"Roboto", "Roboto"}, {"Condensed", "RobotoCondensed"},
+		{"RoboMono", "RobotoMono"}, {"Ubuntu", "Ubuntu"}, {"Oswald", "Oswald"}, {"Jura", "Jura"}, {"Techno", "Michroma"}, {"Bangers", "Bangers"},
+		{"Fredoka", "FredokaOne"}, {"Garamond", "Garamond"}, {"Bodoni", "Bodoni"}, {"Antique", "Antique"}, {"Fantasy", "Fantasy"},
+		{"Typewriter", "SpecialElite"}, {"Creepster", "Creepster"}, {"Handwrite", "IndieFlower"}, {"Patrick", "PatrickHand"}, {"Cartoon", "Cartoon"},
+		{"Luckiest", "LuckiestGuy"}, {"Sarpanch", "Sarpanch"}, {"Titillium", "TitilliumWeb"}, {"Josefin", "JosefinSans"}, {"Amatic", "AmaticSC"},
+		{"Marker", "PermanentMarker"}, {"Cinematic", "GothamBlack", "GothamBlack"}}) do
+		if not FONTS[f[1]] then addFont(f[1], f[2], f[3]) end
+	end
+
+	-- qualidade
+	local QP = {
+		Low = {Stars = false, Shooting = false, Nebula = false, Constellation = false, Runes = false, ClickSparks = false, GlowPulse = false,
+			NeonOn = false, AuroraOn = false, ShineOn = false, PartOn = false, Trail = false, BlurOn = false, Parallax = false, PanelFloat = false},
+		Medium = {Stars = true, Shooting = false, Nebula = false, Constellation = true, Runes = false, ClickSparks = true, GlowPulse = false,
+			NeonOn = true, AuroraOn = false, ShineOn = false, PartOn = true, PartCount = 12, Trail = false, BlurOn = false, Parallax = false, PanelFloat = false},
+		High = {Stars = true, Shooting = true, Nebula = true, Constellation = true, Runes = true, ClickSparks = true, GlowPulse = true,
+			NeonOn = true, AuroraOn = true, ShineOn = false, PartOn = true, PartCount = 22, Trail = false, Parallax = true, PanelFloat = true},
+		Ultra = {Stars = true, Shooting = true, Nebula = true, Constellation = true, Runes = true, ClickSparks = true, GlowPulse = true,
+			NeonOn = true, AuroraOn = true, ShineOn = true, PartOn = true, PartCount = 40, Trail = true, Parallax = true, PanelFloat = true},
+	}
+	function X.quality(v)
+		S.Quality = v
+		for k, val in pairs(QP[v] or {}) do S[k] = val end
+		U.syncAll()
+		toast("Qualidade|Quality", tostring(v), 2)
+	end
+end)
+
+------------------------------------------------------------------
+-- 2) PÁGINA ESTILO+
+------------------------------------------------------------------
+U.run(function()
+	local X, S = U.X, U.S
+	local new = U.new
+	local white = Color3.new(1, 1, 1)
+	local function hex(h) return Color3.fromHex(h) end
+	ORD.search, ORD.plusgame, ORD.studio, ORD.anim, ORD.tags, ORD.sounds, ORD.tools, ORD.keys = 2.5, 5.5, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6
+	local sc = U.addPage("studio", "Estilo+|Style+", "❖")
+
+	U.section(sc, "Qualidade|Quality", "A qualidade adaptativa reduz os efeitos sozinha se o FPS cair.|Adaptive quality lowers effects by itself if FPS drops.")
+	local g = U.group(sc, "studio")
+	U.dropdown(g, "Qualidade da interface|UI quality", {{"Low", "Baixa|Low"}, {"Medium", "Média|Medium"}, {"High", "Alta|High"}, {"Ultra", "Ultra"}}, "Quality", function(v) X.quality(v) end)
+	U.toggle(g, "Qualidade adaptativa|Adaptive quality", "AutoQuality", nil, "Baixa os efeitos se o FPS ficar abaixo de 20|Lowers effects if FPS stays under 20")
+	U.toggle(g, "Limitar FPS|Cap FPS", "FpsCapOn", function(v) pcall(function() setfpscap(v and S.FpsCap or 999) end) end)
+	U.slider(g, "Limite de FPS|FPS limit", 30, 240, "FpsCap", function(v) if S.FpsCapOn then pcall(function() setfpscap(v) end) end end)
+	local low = 0
+	U.loop(2, function()
+		local f = U.fps or 60
+		if not (S.AutoQuality and shown) or S.Quality == "Low" then low = 0 return end
+		if f > 0 and f < 20 then low = low + 1 else low = 0 end
+		if low >= 3 then
+			low = 0
+			local nxt = ({Ultra = "High", High = "Medium", Medium = "Low"})[S.Quality]
+			if nxt then X.quality(nxt) end
+		end
+	end)
+
+	U.section(sc, "Painel mais bonito|Prettier panel")
+	g = U.group(sc, "studio")
+	U.toggle(g, "Borda neon animada|Animated neon border", "NeonOn")
+	U.slider(g, "Espessura da borda|Border thickness", 1, 6, "NeonThick")
+	U.slider(g, "Velocidade da borda|Border speed", 0, 200, "NeonSpeed")
+	U.dropdown(g, "Cor da borda|Border color", X.MODE_OPTS, "NeonMode")
+	U.toggle(g, "Faixas de aurora no fundo|Aurora ribbons", "AuroraOn")
+	U.toggle(g, "Brilho que varre o painel|Sweeping shine", "ShineOn")
+	U.toggle(g, "Rastro de brilho no toque|Touch sparkle trail", "Trail")
+	U.toggle(g, "Desfocar o jogo ao abrir|Blur game when open", "BlurOn")
+	U.slider(g, "Intensidade do desfoque|Blur amount", 2, 30, "BlurSize")
+
+	U.section(sc, "Título 3D|3D title", "Texto com profundidade que acompanha o dedo ou o mouse.|Text with depth that follows your finger or mouse.")
+	g = U.group(sc, "studio")
+	U.toggle(g, "3D na barra lateral|3D in the sidebar", "T3Side", function() X.t3dirty = true end)
+	U.toggle(g, "Título 3D na tela (HUD)|3D title on screen (HUD)", "T3Hud", function() X.t3dirty = true end)
+	U.input(g, "Texto do título|Title text", "CELEST HUB", function(t) S.T3Text = t:sub(1, 22):upper() X.t3dirty = true end)
+	U.slider(g, "Profundidade 3D|3D depth", 2, 14, "T3Depth", function() X.t3dirty = true end)
+	U.slider(g, "Tamanho (HUD)|Size (HUD)", 18, 56, "T3Size", function() X.t3dirty = true end)
+	U.dropdown(g, "Cor do título|Title color", X.MODE_OPTS, "T3Color")
+	U.dropdown(g, "Posição do HUD|HUD position", {{"Top", "Topo|Top"}, {"Mid", "Meio|Middle"}, {"Bottom", "Base|Bottom"}}, "T3Pos", function() X.t3dirty = true end)
+	U.toggle(g, "Inclinar com o dedo/mouse|Tilt with finger/mouse", "T3Tilt")
+
+	U.section(sc, "Partículas|Particles")
+	g = U.group(sc, "studio")
+	U.toggle(g, "Partículas no painel|Panel particles", "PartOn")
+	U.dropdown(g, "Tipo|Type", {{"Estrelas", "Estrelas|Stars"}, {"Neve", "Neve|Snow"}, {"Pétalas", "Pétalas|Petals"}, {"Brasas", "Brasas|Embers"},
+		{"Bolhas", "Bolhas|Bubbles"}, {"Vagalumes", "Vagalumes|Fireflies"}, {"Corações", "Corações|Hearts"}}, "PartKind")
+	U.slider(g, "Quantidade|Amount", 4, 60, "PartCount")
+	U.slider(g, "Velocidade|Speed", 5, 120, "PartSpeed")
+	U.slider(g, "Tamanho|Size", 6, 30, "PartSize")
+	U.dropdown(g, "Cor|Color", X.MODE_OPTS, "PartColor")
+
+	U.section(sc, "Temas extras|Extra themes", "Toque num tema para aplicar. Os 12 originais ficam em Aparência.|Tap a theme to apply it. The 12 originals are in Look.")
+	local grid = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = X.cnt(sc), Parent = sc},
+		{new("UIGridLayout", {CellSize = UDim2.fromOffset(98, 46), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder})})
+	local strokes = {}
+	local function mark() for n, s in pairs(strokes) do s.Enabled = (S.Theme == n and not S.UseCustom) end end
+	for i, name in ipairs(X.newThemes) do
+		local th = THEMES[name]
+		local b = new("TextButton", {BackgroundColor3 = hex(th.bg), Text = "", AutoButtonColor = false, LayoutOrder = i, Parent = grid}, {U.corner(7)})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 8), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = white, BorderSizePixel = 0, Parent = b},
+			{U.corner(4), new("UIGradient", {Color = ColorSequence.new(hex(th.acc), hex(th.acc2))})})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 19), BackgroundColor3 = hex(th.card), BorderSizePixel = 0, Parent = b}, {U.corner(3)})
+		new("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 27), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamBold,
+			TextSize = 10, TextColor3 = hex(th.text), Parent = b})
+		strokes[name] = new("UIStroke", {Color = hex(th.acc), Thickness = 2, Enabled = false, Parent = b})
+		b.MouseButton1Click:Connect(function() U.sfx("click") S.UseCustom = false setTheme(name) mark() U.syncAll() end)
+	end
+	syncs[#syncs + 1] = mark
+	mark()
+
+	U.section(sc, "Atalhos de tema|Theme shortcuts")
+	g = U.group(sc, "studio")
+	U.button(g, "Tema aleatório|Random theme", function()
+		local pool = {}
+		for _, n in ipairs(THEME_ORDER) do if n ~= S.Theme then pool[#pool + 1] = n end end
+		S.UseCustom = false
+		setTheme(pool[math.random(#pool)])
+		mark()
+	end, true)
+	U.button(g, "Tema do dia|Theme of the day", function()
+		S.UseCustom = false
+		local n = THEME_ORDER[(math.floor(os.time() / 86400) % #THEME_ORDER) + 1]
+		setTheme(n) mark()
+		toast("Tema|Theme", n, 2)
+	end)
+	U.toggle(g, "Ciclo automático de temas|Auto theme cycle", "ThemeCycle")
+	U.slider(g, "Trocar a cada|Switch every", 10, 300, "ThemeCycleSec", nil, " s")
+	local lastCyc, idx = tick(), 1
+	local lastPeriod
+	local function applyPeriod(force)
+		if not S.ThemeAuto then return end
+		local h = tonumber(os.date("%H")) or 12
+		local p = (h >= 19 or h < 7) and "n" or "d"
+		if p == lastPeriod and not force then return end
+		lastPeriod = p
+		local name = (p == "n") and S.NightTheme or S.DayTheme
+		if THEMES[name] then S.UseCustom = false setTheme(name) mark() end
+	end
+	U.toggle(g, "Tema diferente de dia e de noite|Different theme day and night", "ThemeAuto", function() applyPeriod(true) end, "Noite: 19h às 7h|Night: 7pm to 7am")
+	U.dropdown(g, "Tema do dia|Day theme", THEME_ORDER, "DayTheme", function() lastPeriod = nil applyPeriod(true) end)
+	U.dropdown(g, "Tema da noite|Night theme", THEME_ORDER, "NightTheme", function() lastPeriod = nil applyPeriod(true) end)
+	U.loop(1, function()
+		if S.ThemeCycle and tick() - lastCyc >= S.ThemeCycleSec then
+			lastCyc = tick()
+			idx = idx % #THEME_ORDER + 1
+			S.UseCustom = false
+			setTheme(THEME_ORDER[idx])
+			mark()
+		end
+	end)
+	U.loop(30, function() applyPeriod(false) end)
+
+	U.section(sc, "Fontes|Fonts")
+	g = U.group(sc, "studio")
+	local fnames = {}
+	for k in pairs(FONTS) do fnames[#fnames + 1] = k end
+	table.sort(fnames)
+	U.dropdown(g, "Fonte do painel (" .. #fnames .. ")|Panel font (" .. #fnames .. ")", fnames, "Font", function() applyFont() end)
+	local demo = U.para(g, "Aa Bb Cc  ✦  0123456789")
+	demo.TextSize = 14
+end)
+
+------------------------------------------------------------------
+-- 3) EFEITOS: borda neon, aurora, brilho, partículas, desfoque, rastro, parallax
+------------------------------------------------------------------
+U.run(function()
+	local X, S, T = U.X, U.S, U.T
+	local new = U.new
+	local white = Color3.new(1, 1, 1)
+
+	local nStroke = new("UIStroke", {Thickness = 2, Color = white, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = false, Parent = main})
+	local nGrad = new("UIGradient", {Parent = nStroke})
+
+	local aur = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0, Parent = root})
+	local ribs = {}
+	for i = 1, 3 do
+		local f = new("Frame", {Size = UDim2.new(1.4, 0, 0, 60 + i * 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.22 * i),
+			BackgroundColor3 = white, BorderSizePixel = 0, Rotation = -14 + i * 9, ZIndex = 0, Parent = aur})
+		local gr = new("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.92), NumberSequenceKeypoint.new(1, 1)}), Parent = f})
+		ribs[i] = {f = f, gr = gr, ph = i * 2.3, rot = -14 + i * 9, base = 0.22 * i}
+	end
+	local function paintAur()
+		for i, r in ipairs(ribs) do
+			local a, b = (i % 2 == 1) and T.acc or T.acc2, (i % 2 == 1) and T.acc2 or T.acc
+			r.gr.Color = ColorSequence.new(a, b)
+		end
+	end
+	repaints[#repaints + 1] = paintAur
+	paintAur()
+
+	local shine = new("Frame", {Size = UDim2.fromOffset(90, 560), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.3, 0, 0.5, 0), Rotation = 18,
+		BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 60, Visible = false, Parent = root})
+	new("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.92), NumberSequenceKeypoint.new(1, 1)}), Parent = shine})
+	U.loop(7, function()
+		if S.ShineOn and shown and not S.ReducedMotion then
+			shine.Visible = true
+			shine.Position = UDim2.new(-0.2, 0, 0.5, 0)
+			U.tw(shine, 1.4, {Position = UDim2.new(1.2, 0, 0.5, 0)}, Enum.EasingStyle.Sine)
+			task.delay(1.5, function() shine.Visible = false end)
+		end
+	end)
+
+	local KINDS = {
+		["Estrelas"] = {g = "✦", vy = -0.6, sway = 0.01, spin = 0, tw = 1.2}, ["Neve"] = {g = "❄", vy = 1, sway = 0.03, spin = 1, tw = 0},
+		["Pétalas"] = {g = "✿", vy = 0.8, sway = 0.05, spin = 2, tw = 0}, ["Brasas"] = {g = "●", vy = -1.4, sway = 0.02, spin = 0, tw = 0.6},
+		["Bolhas"] = {g = "○", vy = -0.7, sway = 0.04, spin = 0, tw = 0}, ["Vagalumes"] = {g = "●", vy = 0, sway = 0.08, spin = 0, tw = 2, wander = true},
+		["Corações"] = {g = "♥", vy = -0.8, sway = 0.03, spin = 0, tw = 0.3},
+	}
+	local pl = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 0, Parent = root})
+	local ps = {}
+
+	local blur = Instance.new("BlurEffect")
+	blur.Name, blur.Size, blur.Parent = "CelestBlur", 0, Lighting
+	X.blur = blur
+
+	local lastSig = ""
+	U.loop(0.25, function()
+		local sig = S.NeonMode .. T.acc:ToHex() .. T.acc2:ToHex()
+		if sig ~= lastSig then lastSig = sig nGrad.Color = X.seq(S.NeonMode) end
+	end)
+
+	local par = {x = 0, y = 0}
+	local parOn = false
+	U.onFrame(function(dt, t)
+		if S.ReducedMotion then dt = 0 end
+		nStroke.Enabled = S.NeonOn and shown
+		nStroke.Thickness = S.NeonThick
+		nGrad.Rotation = (nGrad.Rotation + S.NeonSpeed * dt) % 360
+		aur.Visible = S.AuroraOn and shown
+		if aur.Visible then
+			for _, r in ipairs(ribs) do
+				r.f.Position = UDim2.fromScale(0.5, r.base + math.sin(t * 0.3 + r.ph) * 0.08)
+				r.f.Rotation = r.rot + math.sin(t * 0.2 + r.ph) * 5
+			end
+		end
+		blur.Size = blur.Size + (((S.BlurOn and shown) and S.BlurSize or 0) - blur.Size) * math.min(1, dt * 6 + 0.001)
+
+		-- parallax: camadas do fundo se mexem em profundidades diferentes
+		if S.Parallax and shown and not S.ReducedMotion then
+			parOn = true
+			local tx, ty = math.sin(t * 0.4), math.cos(t * 0.3)
+			local m
+			if UIS.MouseEnabled and not UIS.TouchEnabled then m = UIS:GetMouseLocation()
+			elseif X.pt and tick() - X.ptt < 4 then m = X.pt end
+			if m then
+				local a, s = main.AbsolutePosition, main.AbsoluteSize
+				tx = math.clamp((m.X - (a.X + s.X / 2)) / math.max(s.X / 2, 1), -1, 1)
+				ty = math.clamp((m.Y - (a.Y + s.Y / 2)) / math.max(s.Y / 2, 1), -1, 1)
+			end
+			local k = math.min(1, dt * 4)
+			par.x, par.y = par.x + (tx - par.x) * k, par.y + (ty - par.y) * k
+			local a = S.ParallaxAmt
+			deco.stars.Position = UDim2.fromOffset(-par.x * a * 0.4, -par.y * a * 0.4)
+			deco.const.Position = UDim2.fromOffset(-par.x * a * 0.6, -par.y * a * 0.6)
+			deco.nebula.Position = UDim2.fromOffset(-par.x * a * 0.9, -par.y * a * 0.9)
+			deco.runes.Position = UDim2.fromOffset(-par.x * a * 1.3, -par.y * a * 1.3)
+		elseif parOn then
+			parOn = false
+			for _, k in ipairs({"stars", "const", "nebula", "runes"}) do deco[k].Position = UDim2.fromOffset(0, 0) end
+		end
+
+		local on = S.PartOn and shown
+		pl.Visible = on
+		if not on then return end
+		local kd = KINDS[S.PartKind] or KINDS["Estrelas"]
+		while #ps < S.PartCount do
+			ps[#ps + 1] = {l = new("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1,
+				Font = Enum.Font.GothamBold, Text = "✦", TextSize = 12, ZIndex = 0, Parent = pl}), x = math.random(), y = math.random(),
+				k = 0.6 + math.random() * 0.8, ph = math.random() * 6.28, r = math.random() * 360}
+		end
+		while #ps > S.PartCount do table.remove(ps).l:Destroy() end
+		for i, p in ipairs(ps) do
+			p.ph = p.ph + dt * (0.7 + p.k)
+			if kd.wander then
+				p.x = p.x + math.cos(p.ph * 0.6) * 0.002 * S.PartSpeed * dt
+				p.y = p.y + math.sin(p.ph * 0.5) * 0.002 * S.PartSpeed * dt
+			else
+				p.y = p.y + kd.vy * (S.PartSpeed * p.k / 350) * dt
+			end
+			p.x = p.x + math.sin(p.ph) * kd.sway * dt
+			if p.y > 1.05 then p.y = -0.05 p.x = math.random() elseif p.y < -0.05 then p.y = 1.05 p.x = math.random() end
+			if p.x > 1.05 then p.x = -0.05 elseif p.x < -0.05 then p.x = 1.05 end
+			local l = p.l
+			l.Position = UDim2.fromScale(p.x, p.y)
+			l.Rotation = p.r + t * kd.spin * 40
+			l.TextSize = math.floor(S.PartSize * (0.6 + 0.6 * p.k))
+			l.TextTransparency = math.clamp(0.55 + 0.35 * (kd.tw > 0 and math.sin(p.ph * kd.tw * 2) or 0), 0.15, 0.95)
+			l.TextColor3 = X.col(S.PartColor, i / #ps)
+			if l.Text ~= kd.g then l.Text = kd.g end
+		end
+	end)
+
+	X.lastTrail = 0
+	track(UIS.InputChanged:Connect(function(i)
+		if not S.Trail or not shown or S.ReducedMotion then return end
+		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local now = tick()
+		if now - X.lastTrail < 0.035 then return end
+		X.lastTrail = now
+		local inset = GuiService:GetGuiInset()
+		local x, y = i.Position.X + inset.X, i.Position.Y + inset.Y
+		local a, s = main.AbsolutePosition, main.AbsoluteSize
+		if x < a.X or y < a.Y or x > a.X + s.X or y > a.Y + s.Y then return end
+		local d = new("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(14, 14), BackgroundTransparency = 1,
+			Text = "✦", Font = Enum.Font.GothamBold, TextSize = 10 + math.random() * 6, TextColor3 = X.col("Tema", math.random()), ZIndex = 91, Parent = fxLayer})
+		U.tw(d, 0.6, {TextTransparency = 1, Position = UDim2.fromOffset(x + math.random(-12, 12), y + math.random(6, 22)), Rotation = math.random(-90, 90)}, Enum.EasingStyle.Quad)
+		task.delay(0.65, function() pcall(function() d:Destroy() end) end)
+	end))
+end)
+
+------------------------------------------------------------------
+-- 4) TÍTULO 3D
+------------------------------------------------------------------
+U.run(function()
+	local X, S = U.X, U.S
+	local new = U.new
+	local white = Color3.new(1, 1, 1)
+	local function make3D(parent, text, size, depth, w, anchor, pos, z)
+		z = z or 60
+		local h = {layers = {}, depth = depth}
+		h.root = new("Frame", {Size = UDim2.fromOffset(w, size + depth * 2 + 8), AnchorPoint = anchor, Position = pos, BackgroundTransparency = 1, ZIndex = z, Parent = parent})
+		for i = depth, 0, -1 do
+			local l = new("TextLabel", {Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1,
+				Text = text, TextSize = size, Font = fnt(true), TextColor3 = white, ZIndex = z + (depth - i), Parent = h.root})
+			h.layers[i] = l
+			if i == 0 then h.front = l h.grad = new("UIGradient", {Parent = l}) end
+		end
+		return h
+	end
+	local function tilt(h, t)
+		local dx, dy = math.sin(t * 0.9) * 0.9, 1.1 + math.cos(t * 0.7) * 0.35
+		if S.T3Tilt then
+			local pt
+			if UIS.MouseEnabled and not UIS.TouchEnabled then pt = UIS:GetMouseLocation()
+			elseif X.pt and tick() - X.ptt < 2.5 then pt = X.pt end
+			if pt then
+				local a, s = h.root.AbsolutePosition, h.root.AbsoluteSize
+				local v = pt - Vector2.new(a.X + s.X / 2, a.Y + s.Y / 2)
+				local mag = math.max(v.Magnitude, 1)
+				local k = 1.4 * math.min(1, mag / 250)
+				dx, dy = -(v.X / mag) * k, -(v.Y / mag) * k + 0.4
+			end
+		end
+		return dx, dy
+	end
+	local function paint3D(h, t)
+		local dx, dy = tilt(h, t)
+		local base = X.col(S.T3Color, 0)
+		for i = 1, h.depth do
+			local l = h.layers[i]
+			l.Position = UDim2.new(0.5, dx * i, 0.5, dy * i)
+			l.TextColor3 = base:Lerp(Color3.new(0, 0, 0), 0.35 + 0.55 * (i / h.depth))
+		end
+		h.front.TextColor3 = white
+		h.grad.Color = X.seq(S.T3Color)
+		h.grad.Rotation = (t * 40) % 360
+	end
+	X.make3D, X.paint3D = make3D, paint3D
+	local function kill(h) if h then pcall(function() h.root:Destroy() end) end end
+	local function build()
+		kill(X.side3) kill(X.hud3)
+		X.side3, X.hud3 = nil, nil
+		local text = (S.T3Text ~= "" and S.T3Text) or "CELEST HUB"
+		if S.T3Side then X.side3 = make3D(side, text, 12, 3, 96, Vector2.new(0, 0), UDim2.fromOffset(46, 4)) end
+		if S.T3Hud then
+			local pos, anc = UDim2.new(0.5, 0, 0, 10), Vector2.new(0.5, 0)
+			if S.T3Pos == "Mid" then pos, anc = UDim2.new(0.5, 0, 0.2, 0), Vector2.new(0.5, 0.5)
+			elseif S.T3Pos == "Bottom" then pos, anc = UDim2.new(0.5, 0, 1, -14), Vector2.new(0.5, 1) end
+			X.hud3 = make3D(gui, text, S.T3Size, S.T3Depth, math.clamp(#text * S.T3Size * 0.8, 120, 700), anc, pos)
+		end
+		pcall(U.applyLayout)
+	end
+	local oal = U.applyLayout
+	U.applyLayout = function()
+		oal()
+		pcall(function()
+			brand.Visible = (not S.Compact) and not S.T3Side
+			if X.side3 then X.side3.root.Visible = not S.Compact end
+		end)
+	end
+	X.t3dirty = true
+	U.onFrame(function(dt, t)
+		if X.t3dirty and t - (X.t3last or 0) > 0.12 then X.t3dirty, X.t3last = false, t build() end
+		for _, h in ipairs({X.side3 or false, X.hud3 or false}) do
+			if h and h.root.Parent and h.root.Visible then paint3D(h, t) end
+		end
+	end)
+end)
+
+------------------------------------------------------------------
+-- 5) ANIMAÇÕES+ E RECURSOS DO PAINEL
+------------------------------------------------------------------
+U.run(function()
+	local X, S = U.X, U.S
+	local new = U.new
+	local ANIMS = {{"Spin", "Giro|Spin"}, {"Bounce", "Quicar|Bounce"}, {"Elastic", "Elástico|Elastic"}, {"Drop", "Queda|Drop"}, {"Book", "Livro|Book"},
+		{"Warp", "Dobra|Warp"}, {"Glitch", "Glitch"}, {"Spiral", "Espiral|Spiral"}}
+	X.newAnim = {}
+	for _, a in ipairs(ANIMS) do X.newAnim[a[1]] = true end
+	X.openT = 0
+
+	-- abrir/fechar com animações novas
+	local orig = U.setShown
+	U.setShown = function(v)
+		local name = v and S.OpenAnim or S.CloseAnim
+		X.openT = tick()
+		if S.ReducedMotion or not X.newAnim[name] then return orig(v) end
+		if v == shown then return end
+		shown = v
+		U.sfx(v and "open" or "close")
+		local m, base = spd(), S.ScalePct / 100
+		local d = 0.5 * m
+		pcall(function() tw(lstar, 0.5, {Rotation = v and 90 or 0}, Enum.EasingStyle.Back) end)
+		if v then
+			main.Visible = true
+			root.Position = UDim2.fromScale(0.5, 0.5)
+			main.Rotation = 0
+			main.Size = UDim2.fromOffset(W, H2)
+			main.GroupTransparency = 1
+			uis.Scale = base
+			if name == "Spin" then
+				uis.Scale = base * 0.3 main.Rotation = -180
+				tw(main, d, {GroupTransparency = 0, Rotation = 0}) tw(uis, d * 1.3, {Scale = base}, Enum.EasingStyle.Back)
+			elseif name == "Bounce" then
+				uis.Scale = base * 0.4
+				tw(main, d * 0.6, {GroupTransparency = 0}) tw(uis, d * 1.8, {Scale = base}, Enum.EasingStyle.Bounce)
+			elseif name == "Elastic" then
+				uis.Scale = base * 0.5
+				tw(main, d * 0.5, {GroupTransparency = 0}) tw(uis, d * 2, {Scale = base}, Enum.EasingStyle.Elastic)
+			elseif name == "Drop" then
+				root.Position = UDim2.new(0.5, 0, 0.5, -420) main.GroupTransparency = 0
+				tw(root, d * 1.6, {Position = UDim2.fromScale(0.5, 0.5)}, Enum.EasingStyle.Bounce)
+			elseif name == "Book" then
+				main.GroupTransparency = 0 main.Size = UDim2.fromOffset(12, H2)
+				tw(main, d * 1.3, {Size = UDim2.fromOffset(W, H2)}, Enum.EasingStyle.Back)
+			elseif name == "Warp" then
+				uis.Scale = base * 2.2
+				tw(main, d, {GroupTransparency = 0}) tw(uis, d * 1.2, {Scale = base})
+			elseif name == "Glitch" then
+				task.spawn(function()
+					for i = 1, 8 do
+						main.GroupTransparency = (i % 2 == 0) and 0 or 0.8
+						root.Position = UDim2.new(0.5, math.random(-12, 12), 0.5, math.random(-6, 6))
+						task.wait(0.04)
+					end
+					main.GroupTransparency = 0
+					root.Position = UDim2.fromScale(0.5, 0.5)
+				end)
+			elseif name == "Spiral" then
+				uis.Scale = base * 0.1 main.Rotation = 360
+				tw(main, d * 1.5, {GroupTransparency = 0, Rotation = 0}, Enum.EasingStyle.Quart) tw(uis, d * 1.5, {Scale = base}, Enum.EasingStyle.Quart)
+			end
+			pcall(function() local vp = cam.ViewportSize U.burst(vp.X / 2, vp.Y / 2, 10, 120) end)
+			task.delay(0.12, function() pcall(moveSel, true) end)
+		else
+			pick.Visible = false
+			tw(main, d, {GroupTransparency = 1})
+			if name == "Spin" then tw(main, d, {Rotation = 180}) tw(uis, d, {Scale = base * 0.3}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			elseif name == "Drop" then tw(root, d, {Position = UDim2.new(0.5, 0, 0.5, 420)}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+			elseif name == "Book" then tw(main, d, {Size = UDim2.fromOffset(12, H2)}, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			elseif name == "Warp" then tw(uis, d, {Scale = base * 2.2})
+			elseif name == "Spiral" then tw(main, d, {Rotation = -360}) tw(uis, d, {Scale = base * 0.1})
+			else tw(uis, d, {Scale = base * 0.6}, Enum.EasingStyle.Back, Enum.EasingDirection.In) end
+			task.delay(d + 0.1, function()
+				if not shown then
+					main.Visible = false main.Rotation = 0
+					root.Position = UDim2.fromScale(0.5, 0.5)
+					main.Size = UDim2.fromOffset(W, H2)
+					uis.Scale = base
+				end
+			end)
+		end
+	end
+
+	-- transições de página
+	local lastCur
+	U.onFrame(function()
+		if cur == lastCur then return end
+		lastCur = cur
+		local p = cur and pages[cur]
+		if not p or S.PageAnim == "Slide" or S.ReducedMotion then return end
+		local w, k = p.wrap, S.PageAnim
+		local u = w:FindFirstChild("PAs") or new("UIScale", {Name = "PAs", Parent = w})
+		u.Scale = 1
+		if k == "Pop" then u.Scale = 0.9 w.Position = UDim2.fromOffset(0, 0) tw(u, 0.45, {Scale = 1}, Enum.EasingStyle.Back)
+		elseif k == "Zoom" then u.Scale = 1.1 w.Position = UDim2.fromOffset(0, 0) tw(u, 0.4, {Scale = 1})
+		elseif k == "Rise" then w.Position = UDim2.fromOffset(0, 28) tw(w, 0.4, {Position = UDim2.fromOffset(0, 0)})
+		elseif k == "Drop" then w.Position = UDim2.fromOffset(0, -28) tw(w, 0.4, {Position = UDim2.fromOffset(0, 0)})
+		else w.Position = UDim2.fromOffset(0, 0) end
+	end)
+
+	-- título digitando
+	titleBtn:GetPropertyChangedSignal("Text"):Connect(function()
+		X.ttok = (X.ttok or 0) + 1
+		local my = X.ttok
+		if not S.TitleType or S.ReducedMotion then titleBtn.MaxVisibleGraphemes = -1 return end
+		local n = utf8.len(titleBtn.Text) or #titleBtn.Text
+		task.spawn(function()
+			for i = 1, n do
+				if my ~= X.ttok then return end
+				titleBtn.MaxVisibleGraphemes = i
+				task.wait(0.025)
+			end
+			titleBtn.MaxVisibleGraphemes = -1
+		end)
+	end)
+
+	-- cartões reagem ao toque
+	local function hookCards()
+		for _, g in ipairs(groups) do
+			if not g.f:GetAttribute("hv") then
+				g.f:SetAttribute("hv", true)
+				local st = g.f:FindFirstChildOfClass("UIStroke")
+				if st then
+					g.f.MouseEnter:Connect(function() if S.CardHover then tw(st, 0.2, {Thickness = 1.8}) end end)
+					g.f.MouseLeave:Connect(function() tw(st, 0.25, {Thickness = 1}) end)
+				end
+			end
+		end
+	end
+	U.loop(3, hookCards)
+	task.delay(1, hookCards)
+
+	-- painel flutuando, auto-dim e travar
+	local mc = main:FindFirstChildOfClass("UICorner")
+	local floatOn, lockPos = false, nil
+	local mainDrag
+	for _, d in ipairs(drags) do if d.t == main then mainDrag = d end end
+	U.onFrame(function(dt, t)
+		if not shown then return end
+		local settled = tick() - X.openT > 1.7
+		if settled and S.PanelFloat and not S.ReducedMotion then
+			floatOn = true
+			root.Position = UDim2.new(0.5, 0, 0.5, math.sin(t * 1.2) * 2.5)
+		elseif floatOn then
+			floatOn = false
+			root.Position = UDim2.fromScale(0.5, 0.5)
+		end
+		if settled and (S.AutoDim or X.dimmed) then
+			local idle = tick() - X.lastIn > S.DimSec
+			local want = (S.AutoDim and idle) and S.DimPct / 100 or 0
+			main.GroupTransparency = main.GroupTransparency + (want - main.GroupTransparency) * math.min(1, dt * 5)
+			X.dimmed = main.GroupTransparency > 0.02
+		end
+		if S.LockPanel then
+			lockPos = lockPos or main.Position
+			main.Position = lockPos
+			if mainDrag then mainDrag.goal = lockPos end
+		else lockPos = nil end
+	end)
+	local function applyCorner() if mc then mc.CornerRadius = UDim.new(0, S.PanelRadius) end end
+	applyCorner()
+	local function goPos(p)
+		if mainDrag then
+			mainDrag.goal = p
+			if S.DragStyle ~= "Smooth" or S.ReducedMotion then main.Position = p end
+		end
+		lockPos = nil
+	end
+
+	local sc = U.addPage("anim", "Animações+|Animations+", "❂")
+	U.section(sc, "Abrir e fechar|Open and close")
+	local all = {{"Celestial", "Celestial"}, {"Slide", "Deslizar|Slide"}, {"Zoom", "Zoom"}, {"Unfold", "Desenrolar|Unfold"}, {"Fade", "Suave|Fade"}}
+	for _, a in ipairs(ANIMS) do all[#all + 1] = a end
+	local g = U.group(sc, "anim")
+	U.dropdown(g, "Animação de abrir|Open animation", all, "OpenAnim")
+	U.dropdown(g, "Animação de fechar|Close animation", all, "CloseAnim")
+	U.slider(g, "Velocidade|Speed", 40, 250, "AnimSpeed", nil, "%")
+	U.button(g, "Testar abrir e fechar|Test open and close", function() U.setShown(false) task.delay(0.9, function() U.setShown(true) end) end, true)
+	U.button(g, "Sortear animação|Random animation", function()
+		local a = all[math.random(#all)][1]
+		S.OpenAnim, S.CloseAnim = a, a
+		U.syncAll()
+		toast("Animação|Animation", a, 2)
+	end)
+	U.section(sc, "Movimento|Motion")
+	g = U.group(sc, "anim")
+	U.dropdown(g, "Troca de página|Page transition", {{"Slide", "Deslizar|Slide"}, {"Pop", "Pop"}, {"Rise", "Subir|Rise"}, {"Drop", "Descer|Drop"}, {"Zoom", "Zoom"}, {"Fade", "Suave|Fade"}}, "PageAnim")
+	U.toggle(g, "Título digitando|Typing title", "TitleType")
+	U.toggle(g, "Cartões reagem ao toque|Cards react on hover", "CardHover")
+	U.toggle(g, "Parallax no fundo|Background parallax", "Parallax", nil, "As camadas seguem o dedo ou o mouse|Layers follow your finger or mouse")
+	U.slider(g, "Força do parallax|Parallax strength", 2, 24, "ParallaxAmt")
+	U.toggle(g, "Painel flutuando|Floating panel", "PanelFloat")
+	U.section(sc, "Recursos do painel|Panel resources")
+	g = U.group(sc, "anim")
+	U.slider(g, "Arredondamento dos cantos|Corner radius", 0, 28, "PanelRadius", applyCorner)
+	U.toggle(g, "Escurecer se ficar parado|Dim when idle", "AutoDim")
+	U.slider(g, "Esperar antes de escurecer|Wait before dimming", 3, 60, "DimSec", nil, " s")
+	U.slider(g, "Quanto escurecer|How much to dim", 10, 80, "DimPct", nil, "%")
+	U.toggle(g, "Travar posição do painel|Lock panel position", "LockPanel")
+	U.button(g, "Posição: centro|Position: center", function() goPos(UDim2.fromScale(0.5, 0.5)) end)
+	U.button(g, "Posição: esquerda|Position: left", function() goPos(UDim2.fromScale(0.3, 0.5)) end)
+	U.button(g, "Posição: direita|Position: right", function() goPos(UDim2.fromScale(0.7, 0.5)) end)
+	U.button(g, "Posição: topo|Position: top", function() goPos(UDim2.fromScale(0.5, 0.38)) end)
+	U.button(g, "Posição: base|Position: bottom", function() goPos(UDim2.fromScale(0.5, 0.62)) end)
+end)
+
+------------------------------------------------------------------
+-- 6) TAG SOBRE A CABEÇA (visual, só você vê)
+------------------------------------------------------------------
+U.run(function()
+	local X, S = U.X, U.S
+	local new, bind, stroke = U.new, U.bind, U.stroke
+	local white = Color3.new(1, 1, 1)
+	local TAGS = {
+		["Celest User"] = {"✦", Color3.fromRGB(143, 155, 255), Color3.fromRGB(199, 160, 255)},
+		["Celest VIP"] = {"♛", Color3.fromRGB(255, 213, 90), Color3.fromRGB(255, 150, 50)},
+		["Celest Premium"] = {"❖", Color3.fromRGB(90, 230, 255), Color3.fromRGB(120, 140, 255)},
+		["Celest Dev"] = {"⚙", Color3.fromRGB(90, 255, 150), Color3.fromRGB(40, 200, 200)},
+		["Celest Owner"] = {"♚", Color3.fromRGB(255, 80, 110), Color3.fromRGB(255, 170, 70)},
+		["Celest Staff"] = {"✪", Color3.fromRGB(255, 140, 210), Color3.fromRGB(170, 120, 255)},
+		["Pirate King"] = {"☠", Color3.fromRGB(240, 240, 255), Color3.fromRGB(140, 150, 200)},
+		["Fruit Hunter"] = {"🍎", Color3.fromRGB(255, 110, 110), Color3.fromRGB(255, 190, 90)},
+		["Sea Legend"] = {"⚓", Color3.fromRGB(80, 190, 255), Color3.fromRGB(70, 110, 255)},
+		["Haki Master"] = {"⚡", Color3.fromRGB(255, 235, 90), Color3.fromRGB(255, 140, 40)},
+		["Moonlight"] = {"☾", Color3.fromRGB(220, 225, 255), Color3.fromRGB(150, 160, 230)},
+		["Shadow"] = {"◆", Color3.fromRGB(170, 150, 255), Color3.fromRGB(70, 60, 130)},
+		["Legend"] = {"★", Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 110, 150)},
+	}
+	local ORDER_T = {"Celest User", "Celest VIP", "Celest Premium", "Celest Dev", "Celest Owner", "Celest Staff", "Pirate King", "Fruit Hunter",
+		"Sea Legend", "Haki Master", "Moonlight", "Shadow", "Legend"}
+	local function subText()
+		local m = S.TagSub
+		if m == "Name" then return U.dname()
+		elseif m == "Level" then local l = U.gv("Level") return l and ("Lv " .. U.fmt(l)) or "Lv ?"
+		elseif m == "Beli" then local b = U.gv("Beli") return b and (U.fmt(b) .. " Beli") or "—"
+		elseif m == "Perf" then return (U.fps or 0) .. " FPS"
+		elseif m == "Clock" then return os.date("%H:%M") end
+		return ""
+	end
+	local function tagText() return (S.TagCustom ~= "" and S.TagCustom) or S.TagPreset end
+	local function dims()
+		local hasSub = S.TagSub ~= "None"
+		local h = math.floor((hasSub and 46 or 30) * S.TagScale / 100)
+		local tsz = math.floor(h * (hasSub and 0.4 or 0.52))
+		local len = utf8.len(tagText()) or #tagText()
+		local w = math.clamp(len * tsz * 0.7 + (S.TagIcon and tsz + 16 or 12) + 24, 110, 420)
+		return w, h, tsz, hasSub
+	end
+	local function makeTag(parent, w, h, tsz, hasSub)
+		local o = {grads = {}}
+		local pr = TAGS[S.TagPreset] or TAGS["Celest User"]
+		local seq
+		if S.TagColor == "Preset" then seq = ColorSequence.new(pr[2], pr[3]) else seq = X.seq(S.TagColor) end
+		local st = S.TagStyle
+		local f = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(10, 12, 24), BackgroundTransparency = 0.35, BorderSizePixel = 0, Parent = parent})
+		o.frame = f
+		if st ~= "Minimal" then new("UICorner", {CornerRadius = UDim.new(0, st == "Banner" and 6 or 999), Parent = f}) end
+		if st == "Minimal" then f.BackgroundTransparency = 1 end
+		if st == "Glass" then f.BackgroundColor3, f.BackgroundTransparency = white, 0.82 end
+		if st == "Neon" then f.BackgroundTransparency = 0.15 end
+		if st == "Banner" then
+			f.BackgroundColor3, f.BackgroundTransparency = white, 0.05
+			o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = f})
+		end
+		if st ~= "Minimal" and st ~= "Banner" then
+			local s = new("UIStroke", {Thickness = (st == "Neon") and 2.6 or 1.6, Color = white, Transparency = (st == "Glass") and 0.45 or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = f})
+			o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = s})
+		end
+		local tc = (st == "Banner") and Color3.fromRGB(12, 14, 28) or white
+		local topH = hasSub and h * 0.6 or h
+		local left = S.TagIcon and (tsz + 16) or 12
+		if S.TagIcon then
+			local ic = new("TextLabel", {Size = UDim2.fromOffset(tsz + 8, topH), Position = UDim2.fromOffset(8, 0), BackgroundTransparency = 1, Text = pr[1],
+				TextSize = tsz, Font = Enum.Font.GothamBold, TextColor3 = tc, Parent = f})
+			if st ~= "Banner" then o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = ic}) end
+		end
+		local tl = new("TextLabel", {Size = UDim2.new(1, -left - 10, 0, topH), Position = UDim2.fromOffset(left, 0), BackgroundTransparency = 1, Text = tagText(), TextSize = tsz,
+			Font = fnt(true), TextColor3 = tc, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = f})
+		if st == "Minimal" or st == "Neon" then tl.TextStrokeTransparency, tl.TextStrokeColor3 = 0.55, pr[2] end
+		if st ~= "Banner" then o.grads[#o.grads + 1] = new("UIGradient", {Color = seq, Parent = tl}) end
+		if hasSub then
+			o.sub = new("TextLabel", {Size = UDim2.new(1, -24, 0, h * 0.36), Position = UDim2.fromOffset(12, h * 0.58), BackgroundTransparency = 1, Text = subText(),
+				TextSize = math.max(8, math.floor(h * 0.26)), Font = fnt(false), TextColor3 = tc, TextTransparency = 0.25, TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd, Parent = f})
+		end
+		return o
+	end
+	local function applyHide()
+		pcall(function()
+			local h = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+			if h then h.DisplayDistanceType = (S.TagOn and S.TagHideName) and Enum.HumanoidDisplayDistanceType.None or Enum.HumanoidDisplayDistanceType.Viewer end
+		end)
+	end
+	local slot
+	local function build()
+		if X.tag then pcall(function() X.tag.bb:Destroy() end) X.tag = nil end
+		if X.prevTag then pcall(function() X.prevTag.frame:Destroy() end) X.prevTag = nil end
+		local w, h, tsz, hasSub = dims()
+		if slot then slot.Size = UDim2.fromOffset(w, h) X.prevTag = makeTag(slot, w, h, tsz, hasSub) end
+		applyHide()
+		if not S.TagOn then return end
+		local head = lp.Character and lp.Character:FindFirstChild("Head")
+		if not head then return end
+		local old = head:FindFirstChild("CelestTag")
+		if old then old:Destroy() end
+		local bb = Instance.new("BillboardGui")
+		bb.Name, bb.Adornee, bb.AlwaysOnTop, bb.LightInfluence = "CelestTag", head, true, 0
+		bb.Size = UDim2.fromOffset(w, h)
+		bb.StudsOffset = Vector3.new(0, S.TagHeight / 10, 0)
+		bb.MaxDistance = S.TagDist > 0 and S.TagDist or math.huge
+		bb.Enabled = not X.panic
+		local tag = makeTag(bb, w, h, tsz, hasSub)
+		bb.Parent = head
+		tag.bb = bb
+		X.tag = tag
+	end
+
+	local sc = U.addPage("tags", "Tag|Tag", "☻")
+	U.section(sc, "Prévia|Preview")
+	local pv = new("Frame", {Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(pv, "BackgroundColor3", "card")
+	stroke(pv, "line", 1)
+	slot = new("Frame", {Size = UDim2.fromOffset(150, 40), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Parent = pv})
+	local mark = function() X.tagDirty = true end
+	U.section(sc, "Sua tag|Your tag", "A tag é visual e local: só você enxerga.|The tag is visual and local: only you can see it.")
+	local g = U.group(sc, "tags")
+	U.toggle(g, "Tag sobre a cabeça|Overhead tag", "TagOn", mark)
+	U.dropdown(g, "Tag pronta|Preset tag", ORDER_T, "TagPreset", function() S.TagCustom = "" mark() end)
+	U.input(g, "Texto personalizado|Custom text", "vazio = usa a tag pronta|empty = uses the preset", function(t) S.TagCustom = (t:gsub("|", "")):sub(1, 22) mark() end)
+	U.dropdown(g, "Estilo|Style", {{"Pill", "Pílula|Pill"}, {"Neon", "Neon"}, {"Glass", "Vidro|Glass"}, {"Banner", "Faixa|Banner"}, {"Minimal", "Minimalista|Minimal"}}, "TagStyle", mark)
+	local copts = {{"Preset", "Da tag|Preset"}}
+	for _, o in ipairs(X.MODE_OPTS) do copts[#copts + 1] = o end
+	U.dropdown(g, "Cor|Color", copts, "TagColor", mark)
+	U.dropdown(g, "Linha de baixo|Second line", {{"None", "Nenhuma|None"}, {"Name", "Nome|Name"}, {"Level", "Level"}, {"Beli", "Beli"}, {"Perf", "FPS"}, {"Clock", "Hora|Time"}}, "TagSub", mark)
+	U.toggle(g, "Mostrar ícone|Show icon", "TagIcon", mark)
+	U.toggle(g, "Flutuar suave|Gentle float", "TagFloat")
+	U.slider(g, "Altura sobre a cabeça|Height above head", 15, 80, "TagHeight", mark)
+	U.slider(g, "Tamanho|Size", 60, 160, "TagScale", mark, "%")
+	U.slider(g, "Distância máx. (0 = sem limite)|Max distance (0 = none)", 0, 500, "TagDist", mark)
+	U.toggle(g, "Esconder meu nome padrão|Hide my default name", "TagHideName", mark)
+
+	X.tagDirty = true
+	U.loop(0.15, function() if X.tagDirty then X.tagDirty = false build() end end)
+	U.loop(2, function()
+		if S.TagOn and not (X.tag and X.tag.bb.Parent) and lp.Character and lp.Character:FindFirstChild("Head") then build() end
+	end)
+	U.loop(1, function()
+		local v = subText()
+		if X.tag and X.tag.sub then X.tag.sub.Text = v end
+		if X.prevTag and X.prevTag.sub then X.prevTag.sub.Text = v end
+	end)
+	track(lp.CharacterAdded:Connect(function() task.wait(1.2) X.tagDirty = true end))
+	U.onFrame(function(dt, t)
+		local tg = X.tag
+		if tg and tg.bb.Parent then
+			if S.TagFloat then tg.bb.StudsOffset = Vector3.new(0, S.TagHeight / 10 + math.sin(t * 2) * 0.12, 0) end
+			for _, g2 in ipairs(tg.grads) do g2.Rotation = (t * 45) % 360 end
+		end
+		if X.prevTag then for _, g2 in ipairs(X.prevTag.grads) do g2.Rotation = (t * 45) % 360 end end
+	end)
+end)
+
+------------------------------------------------------------------
+-- 7) SONS (10 pacotes + hover) E PLAYER DE MÚSICA
+------------------------------------------------------------------
+U.run(function()
+	local X, S = U.X, U.S
+	local new, bind, stroke = U.new, U.bind, U.stroke
+	local white = Color3.new(1, 1, 1)
+	local SS, Mk, Db = game:GetService("SoundService"), game:GetService("MarketplaceService"), game:GetService("Debris")
+	local B, SW_, SN = "rbxasset://sounds/button.wav", "rbxasset://sounds/switch.wav", "rbxasset://sounds/snap.mp3"
+	local PG, CL = "rbxasset://sounds/electronicpingshort.wav", "rbxasset://sounds/clickfast.wav"
+	-- {som de clique, som de toggle, som de abrir, tom, volume}
+	local P0 = {
+		Celest = {B, SW_, SN, 1, 0.55}, Soft = {B, SW_, SN, 0.75, 0.3}, Arcade = {CL, CL, PG, 1.4, 0.5}, Crystal = {PG, PG, PG, 1.7, 0.4},
+		Deep = {B, SW_, SN, 0.5, 0.65}, Retro = {CL, SW_, SN, 0.8, 0.5}, Bell = {PG, PG, PG, 2.4, 0.35}, Pop = {SN, SN, CL, 1.5, 0.5},
+		Sci = {PG, CL, SN, 0.6, 0.5}, Wood = {B, B, SW_, 0.45, 0.6},
+	}
+	local function ev(pk, kind)
+		local a, b, c, p, v = pk[1], pk[2], pk[3], pk[4], pk[5]
+		if kind == "click" then return a, p * 1.2, v
+		elseif kind == "toggle" then return b, p * 1.1, v * 1.1
+		elseif kind == "open" then return c, p, v * 1.1
+		elseif kind == "close" then return c, p * 0.8, v
+		elseif kind == "notify" then return PG, p, v * 1.1
+		elseif kind == "success" then return PG, p * 1.4, v * 1.1
+		elseif kind == "error" then return a, p * 0.5, v * 1.3
+		elseif kind == "hover" then return a, p * 1.7, v * 0.25 end
+		return a, p, v
+	end
+	U.sfx = function(kind)
+		if not S.Sounds or S.SndPack == "Mute" then return end
+		local id, speed, vol = ev(P0[S.SndPack] or P0.Celest, kind)
+		local custom = (kind == "notify") and S.SndNotifyId or ((kind == "click" or kind == "toggle") and S.SndClickId or "")
+		custom = (tostring(custom):gsub("%D", ""))
+		if custom ~= "" then id, speed = "rbxassetid://" .. custom, 1 end
+		pcall(function()
+			local s = Instance.new("Sound")
+			s.SoundId, s.Volume, s.PlaybackSpeed = id, S.Volume / 100 * vol, speed * (0.97 + math.random() * 0.06)
+			s.Parent = SS
+			s:Play()
+			Db:AddItem(s, 3)
+		end)
+	end
+	local oldToast = toast
+	toast = function(...)
+		oldToast(...)
+		if S.SndNotify then U.sfx("notify") end
+	end
+	U.toast = toast
+
+	-- som ao passar o dedo/mouse por cima dos botões
+	local lastHover = 0
+	local function hookBtn(b)
+		if b:IsA("TextButton") and not b:GetAttribute("hs") then
+			b:SetAttribute("hs", true)
+			b.MouseEnter:Connect(function()
+				if S.SndHover and tick() - lastHover > 0.06 then lastHover = tick() U.sfx("hover") end
+			end)
+		end
+	end
+	for _, d in ipairs(gui:GetDescendants()) do hookBtn(d) end
+	track(gui.DescendantAdded:Connect(hookBtn))
+
+	local music = Instance.new("Sound")
+	music.Name, music.Looped, music.Volume, music.Parent = "CelestMusic", S.MusicLoop, S.MusicVol / 100, SS
+	X.music, X.names = music, {}
+	local renderPL
+	local function clean(id) return (tostring(id):gsub("%D", "")) end
+	local function plist() local t = {} for id in tostring(S.Playlist):gmatch("%d+") do t[#t + 1] = id end return t end
+	local function psave(t) S.Playlist = table.concat(t, ",") end
+	local function play(id)
+		id = clean(id)
+		if id == "" then toast("Música|Music", "ID inválido|Invalid ID", 2.5) return end
+		S.MusicId = id
+		music.SoundId, music.Volume, music.Looped = "rbxassetid://" .. id, S.MusicVol / 100, S.MusicLoop
+		music:Play()
+		X.nowName = id
+		task.spawn(function()
+			local ok, info = pcall(function() return Mk:GetProductInfo(tonumber(id), Enum.InfoType.Asset) end)
+			if ok and info and info.Name and S.MusicId == id then
+				X.nowName = (tostring(info.Name):gsub("|", "¦")):sub(1, 40)
+				X.names[id] = X.nowName
+				if renderPL then renderPL() end
+			end
+		end)
+	end
+	local function step(dir)
+		local t = plist()
+		if #t == 0 then return end
+		local at = 0
+		for i, id in ipairs(t) do if id == S.MusicId then at = i end end
+		play(t[(at - 1 + dir) % #t + 1])
+	end
+
+	local sc = U.addPage("sounds", "Sons|Sounds", "♪")
+	U.section(sc, "Pacote de sons|Sound pack")
+	local g = U.group(sc, "sounds")
+	U.toggle(g, "Sons da interface|Interface sounds", "Sounds")
+	U.slider(g, "Volume|Volume", 5, 100, "Volume", nil, "%")
+	U.dropdown(g, "Pacote|Pack", {{"Celest", "Celest"}, {"Soft", "Suave|Soft"}, {"Arcade", "Arcade"}, {"Crystal", "Cristal|Crystal"}, {"Deep", "Grave|Deep"},
+		{"Retro", "Retrô|Retro"}, {"Bell", "Sino|Bell"}, {"Pop", "Pop"}, {"Sci", "Sci-fi"}, {"Wood", "Madeira|Wood"}, {"Mute", "Mudo|Mute"}}, "SndPack", function() U.sfx("success") end)
+	U.toggle(g, "Som ao passar por botões|Hover sound", "SndHover")
+	U.toggle(g, "Som nas notificações|Sound on notifications", "SndNotify")
+	U.input(g, "ID do som de clique (opcional)|Click sound ID (optional)", "só números|numbers only", function(t) S.SndClickId = clean(t) U.sfx("click") end)
+	U.input(g, "ID do som de notificação|Notification sound ID", "só números|numbers only", function(t) S.SndNotifyId = clean(t) U.sfx("notify") end)
+	U.button(g, "Testar sons|Test sounds", function()
+		for _, k in ipairs({"click", "toggle", "hover", "open", "notify", "success", "error"}) do U.sfx(k) task.wait(0.4) end
+	end, true)
+
+	U.section(sc, "Player de música|Music player", "Cole o ID de um áudio do Roblox e aperte Enter. As runas do painel dançam com a música.|Paste a Roblox audio ID and press Enter. The panel runes dance to the music.")
+	g = U.group(sc, "sounds")
+	U.info(g, "Tocando|Now playing", function() return music.IsPlaying and (X.nowName or "?") or "—" end)
+	U.info(g, "Tempo|Time", function()
+		local p, l = math.floor(music.TimePosition), math.floor(music.TimeLength)
+		return string.format("%d:%02d / %d:%02d", math.floor(p / 60), p % 60, math.floor(l / 60), l % 60)
+	end)
+	U.input(g, "ID do áudio (Enter toca)|Audio ID (Enter plays)", "123456789", function(t) play(t) end)
+	U.slider(g, "Volume da música|Music volume", 0, 100, "MusicVol", function(v) music.Volume = v / 100 end, "%")
+	U.toggle(g, "Repetir|Loop", "MusicLoop", function(v) music.Looped = v end)
+	U.button(g, "⏯ Pausar / continuar|⏯ Pause / resume", function() if music.IsPlaying then music:Pause() else music:Resume() end end)
+	U.button(g, "⏭ Próxima da playlist|⏭ Next in playlist", function() step(1) end)
+	U.button(g, "⏹ Parar|⏹ Stop", function() music:Stop() end)
+	U.button(g, "★ Salvar na playlist|★ Save to playlist", function()
+		if S.MusicId == "" then toast("Playlist", "Toque uma música antes.|Play a track first.", 2.5) return end
+		local t = plist()
+		for _, id in ipairs(t) do if id == S.MusicId then toast("Playlist", "Já está salva.|Already saved.", 2) return end end
+		t[#t + 1] = S.MusicId
+		psave(t)
+		renderPL()
+		toast("Playlist", "Salva!|Saved!", 2)
+	end)
+	local vz = new("Frame", {Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(vz, "BackgroundColor3", "card")
+	stroke(vz, "line", 1)
+	local bars = {}
+	for i = 1, 24 do
+		local b = new("Frame", {Size = UDim2.new(1 / 24, -3, 0, 4), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new((i - 1) / 24, 2, 1, -8), BorderSizePixel = 0,
+			BackgroundColor3 = white, Parent = vz}, {U.corner(2)})
+		bind(b, "BackgroundColor3", (i % 2 == 0) and "acc" or "acc2")
+		bars[i] = b
+	end
+	U.onFrame(function(dt, t)
+		if not (U.pages.sounds and U.pages.sounds.wrap.Visible) then return end
+		local loud = music.IsPlaying and math.clamp(music.PlaybackLoudness / 700, 0, 1) or 0
+		for i, b in ipairs(bars) do
+			local h = 4 + loud * 40 * (0.35 + 0.65 * math.abs(math.sin(t * 3 + i * 0.7))) + (music.IsPlaying and 0 or 2 + 2 * math.sin(t * 2 + i))
+			b.Size = UDim2.new(1 / 24, -3, 0, h)
+		end
+	end)
+	U.section(sc, "Playlist")
+	local pl = U.group(sc, "sounds")
+	renderPL = function()
+		U.clearGroup(pl)
+		local t = plist()
+		if #t == 0 then U.para(pl, "Playlist vazia. Toque ★ para salvar o áudio atual.|Empty playlist. Tap ★ to save the current audio.") return end
+		for i, id in ipairs(t) do
+			U.rowItem(pl, X.names[id] or id, {
+				{t = "▶", w = 34, primary = true, cb = function() play(id) end},
+				{t = "✕", w = 34, cb = function() local a = plist() table.remove(a, i) psave(a) renderPL() end},
+			})
+		end
+	end
+	renderPL()
+end)
+
+------------------------------------------------------------------
+-- 8) FERRAMENTAS
+------------------------------------------------------------------
+U.run(function()
+	local X, S = U.X, U.S
+	local new, bind, stroke, txt = U.new, U.bind, U.stroke, U.txt
+	local white = Color3.new(1, 1, 1)
+	local sc = U.addPage("tools", "Ferramentas|Tools", "✚")
+
+	U.section(sc, "HUD de desempenho|Performance HUD", "Arraste o HUD para onde quiser.|Drag the HUD wherever you like.")
+	local g = U.group(sc, "tools")
+	U.toggle(g, "Mostrar HUD|Show HUD", "HudOn")
+	U.toggle(g, "FPS", "HudFps")
+	U.toggle(g, "Ping", "HudPing")
+	U.toggle(g, "Hora|Clock", "HudClock")
+	U.toggle(g, "Tempo de sessão|Session time", "HudSession")
+	U.toggle(g, "Memória|Memory", "HudMem")
+	U.slider(g, "Transparência|Transparency", 0, 90, "HudAlpha", nil, "%")
+	U.slider(g, "Tamanho|Size", 60, 160, "HudScale", nil, "%")
+	local hud = new("Frame", {Name = "CelestHud", Size = UDim2.fromOffset(150, 24), Position = UDim2.new(0, 130, 0, 6), BackgroundTransparency = 0.3, BorderSizePixel = 0,
+		Visible = false, ZIndex = 70, Parent = gui}, {U.corner(12)})
+	bind(hud, "BackgroundColor3", "bg")
+	stroke(hud, "acc", 1)
+	local hl = txt({Size = UDim2.fromScale(1, 1), Text = "", TextSize = 11, ZIndex = 71, Parent = hud}, true)
+	local hs = new("UIScale", {Parent = hud})
+	U.makeDrag(hud, hud)
+	U.loop(0.5, function()
+		hud.Visible = S.HudOn and not X.panic
+		if not S.HudOn then return end
+		hs.Scale = S.HudScale / 100
+		hud.BackgroundTransparency = S.HudAlpha / 100
+		local p = {}
+		if S.HudFps then p[#p + 1] = (U.fps or 0) .. " FPS" end
+		if S.HudPing then
+			local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+			p[#p + 1] = (ok and math.floor(v) or "?") .. " ms"
+		end
+		if S.HudClock then p[#p + 1] = os.date("%H:%M") end
+		if S.HudSession then local s = math.floor(tick() - t0) p[#p + 1] = string.format("%02d:%02d", math.floor(s / 60), s % 60) end
+		if S.HudMem then p[#p + 1] = math.floor(Stats:GetTotalMemoryUsageMb()) .. " MB" end
+		hl.Text = table.concat(p, "  •  ")
+		hud.Size = UDim2.fromOffset(math.max(60, hl.TextBounds.X + 24), 24)
+	end)
+
+	X.panic = false
+	local function setPanic(v)
+		X.panic = v
+		if v then U.setShown(false) end
+		gui.Enabled = not v
+		if X.tag then pcall(function() X.tag.bb.Enabled = not v end) end
+	end
+	track(UIS.InputBegan:Connect(function(i, gp)
+		if not gp and i.KeyCode.Name == S.PanicKey then setPanic(not X.panic) end
+	end))
+	U.section(sc, "Modo pânico|Panic mode", "Esconde o hub, o HUD e a tag. No PC a tecla alterna; no celular volta sozinho.|Hides the hub, HUD and tag. On PC the key toggles; on mobile it returns by itself.")
+	g = U.group(sc, "tools")
+	U.dropdown(g, "Tecla (PC)|Key (PC)", {"End", "Delete", "Home", "PageUp", "PageDown", "Backspace"}, "PanicKey")
+	U.slider(g, "Voltar sozinho após|Return automatically after", 3, 60, "PanicSec", nil, " s")
+	U.button(g, "🛡 Esconder tudo agora|🛡 Hide everything now", function()
+		setPanic(true)
+		task.delay(S.PanicSec, function() if X.panic then setPanic(false) end end)
+	end)
+
+	U.section(sc, "Timer e lembretes|Timer and reminders")
+	g = U.group(sc, "tools")
+	U.input(g, "Timer em minutos (Enter inicia)|Timer in minutes (Enter starts)", "ex: 10", function(t)
+		local m = tonumber(t)
+		if not m or m <= 0 or m > 600 then toast("Timer", "Número inválido.|Invalid number.", 2.5) return end
+		X.timerEnd = tick() + m * 60
+		toast("Timer", P("Iniciado: |Started: ") .. tostring(m) .. " min", 2.5)
+	end)
+	U.info(g, "Timer", function()
+		if not X.timerEnd then return "—" end
+		local s = math.max(0, math.floor(X.timerEnd - tick()))
+		return string.format("%02d:%02d", math.floor(s / 60), s % 60)
+	end)
+	U.button(g, "Cancelar timer|Cancel timer", function() X.timerEnd = nil end)
+	U.toggle(g, "Lembrete de pausa periódico|Periodic break reminder", "Remind")
+	U.slider(g, "Lembrar a cada|Remind every", 5, 120, "RemindMin", nil, " min")
+	local lastRem = tick()
+	U.loop(1, function()
+		if X.timerEnd and tick() >= X.timerEnd then
+			X.timerEnd = nil
+			toast("⏰ Timer", "Acabou o tempo!|Time's up!", 6)
+			U.sfx("success")
+		end
+		if S.Remind and tick() - lastRem >= S.RemindMin * 60 then
+			lastRem = tick()
+			toast("☾ Pausa|☾ Break", "Levante, beba água e descanse os olhos.|Stand up, drink water and rest your eyes.", 6)
+		end
+	end)
+
+	U.section(sc, "Gráfico de Beli|Beli chart")
+	local ch = new("Frame", {Size = UDim2.new(1, 0, 0, 86), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(ch, "BackgroundColor3", "card")
+	stroke(ch, "line", 1)
+	txt({Size = UDim2.new(1, -20, 0, 14), Position = UDim2.fromOffset(10, 6), Text = "BELI GANHO A CADA 20 S|BELI GAINED EVERY 20 S", TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left, Parent = ch}, false, "sub")
+	local cb = {}
+	for i = 1, 30 do
+		cb[i] = new("Frame", {Size = UDim2.new(1 / 30, -2, 0, 2), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new((i - 1) / 30, 1, 1, -8), BorderSizePixel = 0,
+			BackgroundColor3 = white, Parent = ch}, {U.corner(1)})
+		bind(cb[i], "BackgroundColor3", (i % 2 == 0) and "acc" or "acc2")
+	end
+	X.samples = {}
+	local lastB
+	U.loop(20, function()
+		local b = U.gv("Beli")
+		if not b then return end
+		if lastB then
+			table.insert(X.samples, math.max(0, b - lastB))
+			while #X.samples > 30 do table.remove(X.samples, 1) end
+		end
+		lastB = b
+		local mx = 1
+		for _, v in ipairs(X.samples) do mx = math.max(mx, v) end
+		for i = 1, 30 do
+			local v = X.samples[#X.samples - 30 + i] or 0
+			U.tw(cb[i], 0.4, {Size = UDim2.new(1 / 30, -2, 0, 2 + (v / mx) * 56)})
+		end
+	end)
+	g = U.group(sc, "tools")
+	U.info(g, "Beli ganho|Beli gained", function() return U.fmt(GM.gain("Beli")) end)
+	U.info(g, "Beli por hora|Beli per hour", function() return U.fmt(GM.rate("Beli")) end)
+
+	U.section(sc, "Notas|Notes")
+	local nb = new("Frame", {Size = UDim2.new(1, 0, 0, 110), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(nb, "BackgroundColor3", "card")
+	stroke(nb, "line", 1)
+	pcall(function() if isfile and isfile("CelestHub_notes.txt") then S.Notes = readfile("CelestHub_notes.txt") end end)
+	local nbox = txt({Size = UDim2.new(1, -20, 1, -16), Position = UDim2.fromOffset(10, 8), Text = "", PlaceholderText = "Suas anotações...|Your notes...", MultiLine = true,
+		TextWrapped = true, ClearTextOnFocus = false, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = nb}, false, "text", "TextBox")
+	nbox.Text = S.Notes
+	bind(nbox, "PlaceholderColor3", "sub")
+	nbox.FocusLost:Connect(function()
+		S.Notes = nbox.Text:sub(1, 1500)
+		pcall(function() writefile("CelestHub_notes.txt", S.Notes) end)
+	end)
+
+	U.section(sc, "Perfis de configuração|Config profiles", "Salva só a aparência. Nunca salva farm, webhook nem automações.|Saves appearance only. Never saves farming, webhook or automations.")
+	local KEYS = {"Theme", "UseCustom", "AccR", "AccG", "AccB", "Font", "Glass", "ScalePct", "Compact", "OpenAnim", "CloseAnim", "AnimSpeed", "Stagger", "GlowPulse",
+		"Stars", "Shooting", "Nebula", "Constellation", "Corners", "Runes", "RuneReact", "ClickSparks", "ReducedMotion", "Sounds", "Volume", "IntroOn", "IntroStyle", "IntroTime",
+		"ProfFrame", "ProfBadge", "ProfBanner", "ThemeAuto", "DayTheme", "NightTheme", "Quality", "ThemeCycle", "ThemeCycleSec",
+		"T3Side", "T3Hud", "T3Text", "T3Color", "T3Depth", "T3Size", "T3Pos", "T3Tilt", "NeonOn", "NeonMode", "NeonThick", "NeonSpeed", "AuroraOn", "ShineOn",
+		"PartOn", "PartKind", "PartCount", "PartSpeed", "PartSize", "PartColor", "BlurOn", "BlurSize", "Trail", "Parallax", "ParallaxAmt", "TitleType", "CardHover", "PageAnim", "PanelFloat", "PanelRadius",
+		"TagOn", "TagPreset", "TagCustom", "TagStyle", "TagColor", "TagSub", "TagHeight", "TagScale", "TagFloat", "TagIcon", "TagDist", "TagHideName",
+		"SndPack", "SndNotify", "SndHover", "HudOn", "HudFps", "HudPing", "HudClock", "HudSession", "HudMem", "HudAlpha", "HudScale"}
+	local RANGE = {ScalePct = {55, 120}, Glass = {0, 60}, Volume = {0, 100}, AccR = {0, 255}, AccG = {0, 255}, AccB = {0, 255}, AnimSpeed = {25, 400}, IntroTime = {3, 10},
+		ThemeCycleSec = {10, 300}, T3Depth = {2, 14}, T3Size = {18, 56}, NeonThick = {1, 6}, NeonSpeed = {0, 200}, PartCount = {4, 60}, PartSpeed = {5, 120}, PartSize = {6, 30},
+		BlurSize = {2, 30}, ParallaxAmt = {2, 24}, PanelRadius = {0, 28}, TagHeight = {15, 80}, TagScale = {60, 160}, TagDist = {0, 500}, HudAlpha = {0, 90}, HudScale = {60, 160}}
+	local function snap() local d = {} for _, k in ipairs(KEYS) do d[k] = S[k] end return d end
+	local function absorb(d)
+		local n = 0
+		for _, k in ipairs(KEYS) do
+			local v = d[k]
+			if v ~= nil and type(v) == type(S[k]) then
+				if type(v) == "number" then local r = RANGE[k] or {-1000, 1000} v = math.clamp(v, r[1], r[2])
+				elseif type(v) == "string" then v = v:sub(1, 30) end
+				S[k] = v
+				n = n + 1
+			end
+		end
+		pcall(function() setTheme(nil) end)
+		pcall(applyFont)
+		pcall(U.applyLayout)
+		pcall(U.applyGlass)
+		pcall(function() uis.Scale = S.ScalePct / 100 end)
+		pcall(function() local mc = main:FindFirstChildOfClass("UICorner") if mc then mc.CornerRadius = UDim.new(0, S.PanelRadius) end end)
+		pcall(U.refreshProfile)
+		X.t3dirty, X.tagDirty = true, true
+		U.syncAll()
+		return n
+	end
+	local FILEP = "CelestHub_cfgprofiles.json"
+	local function loadP() local ok, d = pcall(function() return HS:JSONDecode(readfile(FILEP)) end) return (ok and type(d) == "table") and d or {} end
+	local function saveP(t) return pcall(function() writefile(FILEP, HS:JSONEncode(t)) end) end
+	g = U.group(sc, "tools")
+	local gl = U.group(sc, "tools")
+	local renderCP
+	renderCP = function()
+		U.clearGroup(gl)
+		local names = {}
+		for n in pairs(loadP()) do names[#names + 1] = n end
+		table.sort(names)
+		if #names == 0 then U.para(gl, "Nenhum perfil salvo ainda.|No saved profiles yet.") return end
+		for _, n in ipairs(names) do
+			U.rowItem(gl, n, {
+				{t = "Carregar|Load", w = 64, primary = true, cb = function()
+					local d = loadP()[n]
+					if type(d) == "table" then toast("Perfil|Profile", n .. " (" .. absorb(d) .. ")", 2.5) end
+				end},
+				{t = "✕", w = 30, cb = function() local t = loadP() t[n] = nil saveP(t) renderCP() end},
+			})
+		end
+	end
+	U.input(g, "Salvar perfil atual (Enter)|Save current profile (Enter)", "nome do perfil|profile name", function(t)
+		t = (t:gsub("|", "")):sub(1, 20)
+		if t == "" then return end
+		local all = loadP()
+		all[t] = snap()
+		local ok = saveP(all)
+		toast("Perfil|Profile", ok and (P("Salvo: |Saved: ") .. t) or P("Executor sem arquivos.|Executor can't save files."), 3)
+		renderCP()
+	end)
+	local outBox
+	U.button(g, "📤 Gerar código de compartilhamento|📤 Generate share code", function()
+		local code = "CHP1:" .. HS:JSONEncode(snap())
+		outBox.Text = code
+		local ok = pcall(function() setclipboard(code) end)
+		toast("Perfil|Profile", ok and "Código copiado!|Code copied!" or "Segure o texto para copiar.|Long-press the text to copy.", 3)
+	end)
+	local ob = new("Frame", {Size = UDim2.new(1, 0, 0, 56), BackgroundTransparency = 0.3, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(ob, "BackgroundColor3", "card")
+	stroke(ob, "line", 1)
+	outBox = txt({Size = UDim2.new(1, -20, 1, -12), Position = UDim2.fromOffset(10, 6), Text = "", PlaceholderText = "O código aparece aqui|The code appears here", MultiLine = true, TextWrapped = true,
+		ClearTextOnFocus = false, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = ob}, false, "text", "TextBox")
+	bind(outBox, "PlaceholderColor3", "sub")
+	g = U.group(sc, "tools")
+	U.input(g, "Importar código (Enter)|Import code (Enter)", "CHP1:...", function(t)
+		t = (t:gsub("^%s*CHP1:", ""))
+		local ok, d = pcall(function() return HS:JSONDecode(t) end)
+		if not ok or type(d) ~= "table" then toast("Perfil|Profile", "Código inválido.|Invalid code.", 3) return end
+		toast("Perfil|Profile", P("Importado: |Imported: ") .. absorb(d), 3)
+	end)
+	renderCP()
+end)
+
+------------------------------------------------------------------
+-- 9) BUSCA GLOBAL, DOCK DE ATALHOS E TECLAS
+------------------------------------------------------------------
+U.run(function()
+	local X, S, T = U.X, U.S, U.T
+	local new, bind, stroke, txt = U.new, U.bind, U.stroke, U.txt
+
+	-- busca em todas as abas
+	local sc = U.addPage("search", "Buscar|Search", "◎")
+	U.section(sc, "Buscar em todo o hub|Search the whole hub", "Digite parte do nome de uma função e toque em Ir.|Type part of a feature name and tap Go.")
+	local sb = new("Frame", {Size = UDim2.new(1, 0, 0, 38), BackgroundTransparency = 0.2, BorderSizePixel = 0, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(sb, "BackgroundColor3", "card")
+	stroke(sb, "line", 1)
+	local box = txt({Size = UDim2.new(1, -20, 1, -10), Position = UDim2.fromOffset(10, 5), Text = "", PlaceholderText = "Ex: voo, fruta, tema, som...|E.g. fly, fruit, theme, sound...",
+		ClearTextOnFocus = false, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, Parent = sb}, false, "text", "TextBox")
+	bind(box, "PlaceholderColor3", "sub")
+	local rg = U.group(sc, "search")
+	local function goRow(id, row)
+		U.showPage(id)
+		task.delay(0.5, function()
+			local p = pages[id]
+			if not p or not row.Parent then return end
+			local s2 = p.sc
+			local y = (row.AbsolutePosition.Y - s2.AbsolutePosition.Y) / math.max(uis.Scale, 0.1) + s2.CanvasPosition.Y - 30
+			s2.CanvasPosition = Vector2.new(0, math.max(y, 0))
+			local f = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = T.acc, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 5, Parent = row})
+			U.tw(f, 1.2, {BackgroundTransparency = 1})
+			task.delay(1.3, function() pcall(function() f:Destroy() end) end)
+		end)
+	end
+	local function run(q)
+		U.clearGroup(rg)
+		q = (q or ""):lower():match("^%s*(.-)%s*$")
+		if #q < 2 then U.para(rg, "Digite 2 letras ou mais.|Type 2 or more letters.") return end
+		local n = 0
+		for _, g in ipairs(groups) do
+			if g.page ~= "search" then
+				for _, r in ipairs(g.rows) do
+					if r.f.Parent and n < 40 and r.t:find(q, 1, true) then
+						n = n + 1
+						local lb = r.f:FindFirstChildWhichIsA("TextLabel", true)
+						local name = lb and lb.Text or r.t
+						local pg = pages[g.page]
+						U.rowItem(rg, (pg and P(pg.label) or g.page) .. "  ›  " .. name, {{t = "Ir|Go", primary = true, w = 44, cb = function() goRow(g.page, r.f) end}})
+					end
+				end
+			end
+		end
+		if n == 0 then U.para(rg, "Nada encontrado.|Nothing found.") end
+	end
+	run("")
+	box:GetPropertyChangedSignal("Text"):Connect(function()
+		X.sTok = (X.sTok or 0) + 1
+		local my = X.sTok
+		task.delay(0.25, function() if my == X.sTok then run(box.Text) end end)
+	end)
+
+	-- funções que podem ir para o dock e para as teclas
+	local FEATS = {
+		{"AutoLevel", "Auto Level"}, {"Farm", "Farm"}, {"Click", "Click"}, {"AutoBoss", "Boss"}, {"Chest", "Baús|Chests"}, {"FruitGrab", "Frutas|Fruits"},
+		{"Fly", "Voo|Fly"}, {"Noclip", "Noclip"}, {"InfJump", "Pulo inf.|Inf jump"}, {"SpeedOn", "Speed"}, {"Fullbright", "Luz|Light"}, {"EspPlayers", "ESP"},
+		{"Safe", "Seguro|Safe"}, {"Buso", "Buso"}, {"Ken", "Ken"}, {"Skills", "Skills"}, {"Sniper", "Sniper"}, {"AutoBerry", "Berries"}, {"AutoRace", "Raça|Race"},
+	}
+	local feats, label = {}, {}
+	for _, f in ipairs(FEATS) do
+		if type(S[f[1]]) == "boolean" then feats[#feats + 1] = f label[f[1]] = f[2] end
+	end
+	local CB = {
+		SpeedOn = function(v) if not v then local h = GM.hum() if h then h.WalkSpeed = 16 end end end,
+		Fullbright = function() GM.applyLight() end,
+	}
+	local function flip(k)
+		S[k] = not S[k]
+		if CB[k] then pcall(CB[k], S[k]) end
+		U.syncAll()
+		toast(P(label[k] or k), S[k] and "ON" or "OFF", 1.5)
+	end
+	X.flip = flip
+
+	-- dock
+	local dock = new("Frame", {Name = "CelestDock", Size = UDim2.fromOffset(10, 10), AutomaticSize = Enum.AutomaticSize.XY, Position = UDim2.new(0, 10, 0.5, -60),
+		BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 72, Visible = false, Parent = gui},
+		{U.corner(10), new("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)})})
+	local dl = new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = dock})
+	bind(dock, "BackgroundColor3", "bg")
+	stroke(dock, "acc", 1)
+	U.makeDrag(dock, dock)
+	local function dlist() local t = {} for k in tostring(S.Dock):gmatch("[^,]+") do if label[k] then t[#t + 1] = k end end return t end
+	local dbtn = {}
+	local function rebuildDock()
+		for _, b in pairs(dbtn) do b:Destroy() end
+		dbtn = {}
+		dl.FillDirection = S.DockVert and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+		local sz = S.DockSize / 100
+		for i, k in ipairs(dlist()) do
+			local b = new("TextButton", {Size = UDim2.fromOffset(60 * sz, 26 * sz), BackgroundColor3 = T.card, Text = P(label[k]), TextSize = math.floor(10 * sz), Font = fnt(true),
+				TextColor3 = T.text, AutoButtonColor = false, LayoutOrder = i, ZIndex = 73, Parent = dock}, {U.corner(7)})
+			b.MouseButton1Click:Connect(function() U.sfx("toggle") flip(k) end)
+			dbtn[k] = b
+		end
+	end
+	local dsig = ""
+	U.loop(0.3, function()
+		dock.Visible = S.DockOn and not X.panic
+		dock.BackgroundTransparency = S.DockAlpha / 100
+		local sig = S.Dock .. tostring(S.DockVert) .. S.DockSize .. S.Lang
+		if sig ~= dsig then dsig = sig rebuildDock() end
+		for k, b in pairs(dbtn) do
+			b.BackgroundColor3 = S[k] and T.acc or T.card
+			b.TextColor3 = S[k] and T.dark or T.text
+		end
+	end)
+
+	local sk = U.addPage("keys", "Atalhos|Shortcuts", "☰")
+	U.section(sk, "Dock de atalhos|Shortcut dock", "Uma barra que você arrasta para qualquer lugar, com botões liga/desliga. Ótima no celular.|A bar you can drag anywhere, with on/off buttons. Great on mobile.")
+	local g = U.group(sk, "keys")
+	U.toggle(g, "Mostrar dock|Show dock", "DockOn")
+	U.toggle(g, "Dock na vertical|Vertical dock", "DockVert")
+	U.slider(g, "Tamanho dos botões|Button size", 60, 160, "DockSize", nil, "%")
+	U.slider(g, "Transparência|Transparency", 0, 90, "DockAlpha", nil, "%")
+	local opts = {}
+	for _, f in ipairs(feats) do opts[#opts + 1] = {f[1], f[2]} end
+	U.dropdown(g, "Função|Feature", opts, "DockPick")
+	local gl = U.group(sk, "keys")
+	local renderDock
+	renderDock = function()
+		U.clearGroup(gl)
+		local t = dlist()
+		if #t == 0 then U.para(gl, "Dock vazia.|Empty dock.") return end
+		for i, k in ipairs(t) do
+			U.rowItem(gl, P(label[k]), {{t = "✕", w = 30, cb = function() table.remove(t, i) S.Dock = table.concat(t, ",") renderDock() end}})
+		end
+	end
+	local gb = U.group(sk, "keys")
+	U.button(gb, "Adicionar ao dock|Add to dock", function()
+		local t = dlist()
+		for _, k in ipairs(t) do if k == S.DockPick then return end end
+		if #t >= 10 then toast("Dock", "Máximo de 10 botões.|Maximum of 10 buttons.", 2.5) return end
+		t[#t + 1] = S.DockPick
+		S.Dock = table.concat(t, ",")
+		renderDock()
+	end, true)
+	renderDock()
+
+	U.section(sk, "Teclas de atalho (PC)|Hotkeys (PC)", "Atribua uma tecla para ligar/desligar uma função.|Assign a key to toggle a feature.")
+	g = U.group(sk, "keys")
+	U.dropdown(g, "Função|Feature", opts, "BindFeat")
+	U.dropdown(g, "Tecla|Key", {"F", "G", "H", "J", "L", "N", "B", "V", "X", "C", "Z", "Q", "E", "R", "T", "Y", "U", "I", "O", "One", "Two", "Three", "Four", "Five", "F1", "F2", "F3", "F4", "F5", "F6"}, "BindKey")
+	local kl = U.group(sk, "keys")
+	local function binds() local t = {} for f, k in tostring(S.Binds):gmatch("(%w+):(%w+)") do t[#t + 1] = {f, k} end return t end
+	local function bsave(t) local p = {} for _, b in ipairs(t) do p[#p + 1] = b[1] .. ":" .. b[2] end S.Binds = table.concat(p, ";") end
+	local renderBinds
+	renderBinds = function()
+		U.clearGroup(kl)
+		local t = binds()
+		if #t == 0 then U.para(kl, "Nenhuma tecla atribuída.|No keys assigned.") return end
+		for i, b in ipairs(t) do
+			U.rowItem(kl, "[" .. b[2] .. "]  " .. P(label[b[1]] or b[1]), {{t = "✕", w = 30, cb = function() table.remove(t, i) bsave(t) renderBinds() end}})
+		end
+	end
+	local gb2 = U.group(sk, "keys")
+	U.button(gb2, "Atribuir tecla|Assign key", function()
+		local t = binds()
+		for i = #t, 1, -1 do if t[i][1] == S.BindFeat or t[i][2] == S.BindKey then table.remove(t, i) end end
+		t[#t + 1] = {S.BindFeat, S.BindKey}
+		bsave(t)
+		renderBinds()
+		toast("Atalho|Shortcut", S.BindKey .. " → " .. P(label[S.BindFeat] or S.BindFeat), 2.5)
+	end, true)
+	renderBinds()
+	track(UIS.InputBegan:Connect(function(i, gp)
+		if gp or i.UserInputType ~= Enum.UserInputType.Keyboard then return end
+		local name = i.KeyCode.Name
+		for f, k in tostring(S.Binds):gmatch("(%w+):(%w+)") do if k == name and label[f] then flip(f) end end
+	end))
+end)
+
+------------------------------------------------------------------
+-- 10) EXTRAS DE BLOX FRUITS + CÓDIGOS V2
+------------------------------------------------------------------
+U.run(function()
+	local X, S, T = U.X, U.S, U.T
+	local function clean(s) return (tostring(s):gsub("|", "¦")) end
+
+	-- Códigos v2: lembra o que já foi usado e o que é inválido
+	local CF = "CelestHub_codes.json"
+	local st = {done = {}, bad = {}, raw = {}}
+	pcall(function()
+		if isfile and isfile(CF) then
+			local d = HS:JSONDecode(readfile(CF))
+			if type(d) == "table" then st.done, st.bad, st.raw = d.done or {}, d.bad or {}, d.raw or {} end
+		end
+	end)
+	local function save() pcall(function() writefile(CF, HS:JSONEncode(st)) end) end
+	local function cnt(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+	GM.codeState, GM.codesBusy = st, false
+	GM.redeeming = true -- impede a versão antiga de rodar sozinha
+	local function classify(res)
+		local s = tostring(res or ""):lower()
+		if s == "" or s == "nil" then return "none" end
+		if s:find("already") or s:find("used") then return "used" end
+		if s:find("invalid") or s:find("expired") or s:find("not found") or s:find("wrong") or s:find("doesn") then return "bad" end
+		return "ok"
+	end
+	GM.redeemOne = function(code)
+		code = tostring(code):gsub("%s", "")
+		if code == "" or st.done[code] or st.bad[code] then return "skip" end
+		local rem = RepS:FindFirstChild("Remotes")
+		local rd = rem and rem:FindFirstChild("Redeem")
+		if not rd then GM.logCode(code .. " → remote?") return "none" end
+		local ok, res = pcall(function() return rd:InvokeServer(code) end)
+		local kind = ok and classify(res) or "none"
+		st.raw[code] = string.sub(ok and tostring(res) or "erro", 1, 30)
+		if kind == "ok" or kind == "used" then st.done[code] = kind elseif kind == "bad" then st.bad[code] = true end
+		save()
+		GM.logCode(code .. " → " .. st.raw[code])
+		return kind
+	end
+	GM.redeemAll = function()
+		if GM.codesBusy then return end
+		GM.codesBusy = true
+		task.spawn(function()
+			local todo = {}
+			for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then todo[#todo + 1] = c end end
+			if #todo == 0 then toast("Códigos|Codes", "Nada novo para resgatar.|Nothing new to redeem.", 3) GM.codesBusy = false return end
+			toast("Códigos|Codes", "Resgatando " .. #todo .. "...|Redeeming " .. #todo .. "...", 2.5)
+			local ok_, used, bad, silent = 0, 0, 0, 0
+			for _, c in ipairs(todo) do
+				if not alive then break end
+				local k = GM.redeemOne(c)
+				if k == "ok" then ok_ = ok_ + 1 elseif k == "used" then used = used + 1 elseif k == "bad" then bad = bad + 1 end
+				if k == "none" then
+					silent = silent + 1
+					if silent >= 3 then toast("Códigos|Codes", "O jogo não respondeu. Tente mais tarde.|The game did not answer. Try later.", 4) break end
+				else silent = 0 end
+				task.wait(1.6)
+			end
+			toast("Códigos|Codes", "✔ " .. ok_ .. "  •  " .. P("já usados|already used") .. " " .. used .. "  •  ✘ " .. bad, 5)
+			GM.codesBusy = false
+		end)
+	end
+	if S.AutoCodes then task.delay(8, GM.redeemAll) end
+
+	-- avisos de boss e lua cheia
+	task.spawn(function()
+		local en = workspace:WaitForChild("Enemies", 30)
+		if en then
+			track(en.ChildAdded:Connect(function(c)
+				if S.BossNotify and GM.BossSet[c.Name] then toast("👑 Boss", clean(c.Name), 5) end
+			end))
+		end
+	end)
+	local seenMoon = false
+	U.loop(6, function()
+		local sky = Lighting:FindFirstChildOfClass("Sky")
+		local full = sky and sky.MoonTextureId == "http://www.roblox.com/asset/?id=9709149431" or false
+		if full and not seenMoon and S.MoonNotify then toast("🌕 Lua cheia!|🌕 Full moon!", "Detectada no céu.|Detected in the sky.", 6) end
+		seenMoon = full
+	end)
+
+	-- loops: berries, raça, fruta aleatória
+	task.spawn(function()
+		while alive do
+			task.wait(0.6)
+			if S.AutoBerry then
+				pcall(function()
+					local r = GM.root()
+					if not r then return end
+					local best, bd
+					for _, b in ipairs(CS:GetTagged("BerryBush")) do
+						if b.Parent then
+							local d = (b:GetPivot().Position - r.Position).Magnitude
+							if not bd or d < bd then best, bd = b, d end
+						end
+					end
+					if best then
+						GM.manual = true
+						GM.goTo(CFrame.new(best:GetPivot().Position + Vector3.new(0, 3, 0)))
+						GM.manual = false
+						for _, pp in ipairs(best:GetDescendants()) do
+							if pp:IsA("ProximityPrompt") then pcall(fireproximityprompt, pp) end
+						end
+						task.wait(0.4)
+					end
+				end)
+			end
+		end
+	end)
+	U.loop(5, function()
+		if not S.AutoRace then return end
+		local rem = RepS:FindFirstChild("Remotes")
+		local ce = rem and rem:FindFirstChild("CommE")
+		if ce then ce:FireServer("ActivateAbility") end
+	end)
+	local lastBuy = 0
+	U.loop(1, function()
+		if S.RandFruit and tick() - lastBuy >= S.RandFruitMin * 60 then
+			lastBuy = tick()
+			local r = GM.invoke("Cousin", "Buy")
+			toast("Fruta aleatória|Random fruit", r and clean(r) or "Sem resposta.|No answer.", 3)
+		end
+	end)
+
+	local sc = U.addPage("plusgame", "Extras Blox|Blox Extras", "☄")
+	U.section(sc, "Avisos|Alerts")
+	local g = U.group(sc, "plusgame")
+	U.toggle(g, "Boss apareceu|Boss spawned", "BossNotify")
+	U.toggle(g, "Lua cheia no jogo|In-game full moon", "MoonNotify")
+	U.section(sc, "Automação extra|Extra automation")
+	g = U.group(sc, "plusgame")
+	U.toggle(g, "Auto Berries|Auto Berries", "AutoBerry", nil, "Experimental: vai até a moita mais próxima|Experimental: goes to the nearest bush")
+	U.toggle(g, "Auto habilidade da raça (V3)|Auto race ability (V3)", "AutoRace")
+	U.toggle(g, "Comprar fruta aleatória|Buy random fruit", "RandFruit")
+	U.slider(g, "Intervalo da compra|Buy interval", 5, 120, "RandFruitMin", nil, " min")
+
+	-- listas dinâmicas (ilhas, jogadores)
+	local function dyn(title, getItems, label, onPick)
+		U.section(sc, title)
+		local gb = U.group(sc, "plusgame")
+		local gl
+		local function fill()
+			U.clearGroup(gl)
+			local items = getItems()
+			if #items == 0 then U.para(gl, "Nada por aqui.|Nothing here.") return end
+			for _, it in ipairs(items) do
+				U.rowItem(gl, it.label, {{t = label, w = 58, primary = true, cb = function() onPick(it) end}})
+			end
+		end
+		U.button(gb, "Atualizar lista|Refresh list", fill, true)
+		gl = U.group(sc, "plusgame")
+		fill()
+	end
+	dyn("Ilhas do mar atual|Islands in this sea", function()
+		local out = {}
+		local ok, f = pcall(function() return workspace._WorldOrigin.Locations end)
+		if ok and f then
+			for _, p in ipairs(f:GetChildren()) do
+				if p:IsA("BasePart") then out[#out + 1] = {label = clean(p.Name), pos = p.Position + Vector3.new(0, 45, 0)} end
+			end
+		end
+		table.sort(out, function(a, b) return a.label < b.label end)
+		return out
+	end, "Ir|Go", function(it)
+		toast("Viajando|Traveling", it.label, 2)
+		GM.manual = true
+		GM.goTo(CFrame.new(it.pos))
+		GM.manual = false
+	end)
+	dyn("Observar jogador|Spectate player", function()
+		local out = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= lp then out[#out + 1] = {label = clean(p.DisplayName), plr = p} end
+		end
+		return out
+	end, "Ver|View", function(it)
+		local h = it.plr.Character and it.plr.Character:FindFirstChildOfClass("Humanoid")
+		if h then cam.CameraSubject = h end
+	end)
+	g = U.group(sc, "plusgame")
+	U.button(g, "Parar de observar|Stop spectating", function()
+		local h = GM.hum()
+		if h then cam.CameraSubject = h end
+	end)
+
+	U.section(sc, "Plataforma segura|Safe platform", "Cria uma plataforma bem alto no céu para você esperar com segurança.|Creates a platform high in the sky so you can wait safely.")
+	g = U.group(sc, "plusgame")
+	U.button(g, "Criar plataforma e ir|Create platform and go", function()
+		local r = GM.root()
+		if not r then return end
+		X.backPos = r.CFrame
+		if X.plat then X.plat:Destroy() end
+		local p = Instance.new("Part")
+		p.Name, p.Anchored, p.Size, p.Material, p.Color, p.Transparency = "CelestSafe", true, Vector3.new(60, 2, 60), Enum.Material.Neon, T.acc, 0.4
+		p.Position = r.Position + Vector3.new(0, 2500, 0)
+		p.Parent = workspace
+		X.plat = p
+		r.CFrame = CFrame.new(p.Position + Vector3.new(0, 5, 0))
+	end, true)
+	U.button(g, "Voltar de onde saí|Return to where I was", function()
+		local r = GM.root()
+		if r and X.backPos then r.CFrame = X.backPos end
+		if X.plat then X.plat:Destroy() X.plat = nil end
+	end)
+
+	U.section(sc, "Códigos v2|Codes v2", "Lembra o que já foi resgatado e o que é inválido. Botões na aba Automação.|Remembers what was redeemed and what is invalid. Buttons are in Automation.")
+	g = U.group(sc, "plusgame")
+	U.info(g, "Resgatados|Redeemed", function() return tostring(cnt(st.done)) end)
+	U.info(g, "Inválidos|Invalid", function() return tostring(cnt(st.bad)) end)
+	U.info(g, "Pendentes|Pending", function()
+		local n = 0
+		for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then n = n + 1 end end
+		return tostring(n)
+	end)
+	U.button(g, "Resgatar pendentes|Redeem pending", function() GM.redeemAll() end, true)
+	U.button(g, "Reavaliar os inválidos|Re-check invalid ones", function() st.bad = {} save() end)
+end)
+
+------------------------------------------------------------------
+-- 11) INTROS NOVAS (Aurora, Matrix, Orbit, Pulse) com título 3D
+------------------------------------------------------------------
+U.run(function()
+	local X, S, T = U.X, U.S, U.T
+	local new = U.new
+	local white = Color3.new(1, 1, 1)
+	local CUSTOM = {Aurora = true, Matrix = true, Orbit = true, Pulse = true}
+	local origIntro = U.intro
+
+	-- dropdown com todos os estilos
+	local sc = U.pages.anim and U.pages.anim.sc
+	if sc then
+		U.section(sc, "Intro")
+		local g = U.group(sc, "anim")
+		U.toggle(g, "Mostrar intro ao executar|Show intro on start", "IntroOn")
+		U.dropdown(g, "Estilo da intro|Intro style", {{"Galaxy", "Galáxia|Galaxy"}, {"Eclipse", "Eclipse"}, {"Minimal", "Minimal"}, {"Aurora", "Aurora"},
+			{"Matrix", "Matrix"}, {"Orbit", "Órbita|Orbit"}, {"Pulse", "Pulso|Pulse"}}, "IntroStyle")
+		U.slider(g, "Duração|Duration", 3, 10, "IntroTime", nil, " s")
+		U.toggle(g, "Tocar para pular|Tap to skip", "IntroSkip")
+		U.button(g, "▶ Testar intro|▶ Test intro", function()
+			local was = shown
+			if was then U.setShown(false) end
+			task.delay(0.6, function() U.intro(function() if was then U.setShown(true) end end) end)
+		end, true)
+	end
+
+	U.intro = function(onDone)
+		if not CUSTOM[S.IntroStyle] then return origIntro(onDone) end
+		if U.introActive then return end
+		U.introActive = true
+		local style, dur = S.IntroStyle, math.max(S.IntroTime, 3)
+		local vp = cam.ViewportSize
+		local A, B = T.acc, T.acc2
+		local skip, finished = false, false
+		local layer = new("CanvasGroup", {Name = "CelestIntro", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(3, 4, 10), GroupTransparency = 1,
+			ZIndex = 200, Active = true, Parent = gui})
+		local ls = new("UIScale", {Parent = layer})
+		tw(layer, 0.5, {GroupTransparency = 0}, Enum.EasingStyle.Quad)
+		local anim = {}
+
+		if style == "Aurora" then
+			for i = 1, 4 do
+				local f = new("Frame", {Size = UDim2.new(1.5, 0, 0, vp.Y * 0.28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2 * i), BackgroundColor3 = white,
+					BorderSizePixel = 0, Rotation = -12 + i * 7, ZIndex = 201, Parent = layer})
+				new("UIGradient", {Rotation = 90, Color = ColorSequence.new((i % 2 == 0) and A or B, (i % 2 == 0) and B or A),
+					Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.82), NumberSequenceKeypoint.new(1, 1)}), Parent = f})
+				anim[#anim + 1] = function(t) f.Position = UDim2.fromScale(0.5, 0.2 * i + math.sin(t * 0.8 + i) * 0.05) f.Rotation = -12 + i * 7 + math.sin(t * 0.6 + i) * 6 end
+			end
+		elseif style == "Matrix" then
+			local n = math.min(math.floor(vp.X / 20), 45)
+			for i = 1, n do
+				local s = ""
+				for _ = 1, 24 do s = s .. string.char(math.random(33, 90)) .. "\n" end
+				local l = new("TextLabel", {Size = UDim2.fromOffset(18, 24 * 14), Position = UDim2.fromOffset((i - 1) * (vp.X / n), 0), BackgroundTransparency = 1, Text = s, TextSize = 13,
+					Font = Enum.Font.Code, TextColor3 = (i % 3 == 0) and B or A, TextTransparency = 0.5, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 201, Parent = layer})
+				local y, v = -math.random(0, 300), 60 + math.random() * 140
+				anim[#anim + 1] = function(t, dt) y = y + v * dt if y > vp.Y then y = -24 * 14 end l.Position = UDim2.fromOffset((i - 1) * (vp.X / n), y) end
+			end
+		elseif style == "Orbit" then
+			local star = U.starIcon(layer, 70, 203)
+			star.AnchorPoint, star.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.36)
+			for k = 1, 3 do
+				local r = 50 + k * 34
+				local ring = new("Frame", {Size = UDim2.fromOffset(r * 2, r * 2), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), BackgroundTransparency = 1, ZIndex = 202, Parent = layer},
+					{U.corner(r * 2)})
+				new("UIStroke", {Thickness = 1, Color = A, Transparency = 0.7, Parent = ring})
+				local dot = new("Frame", {Size = UDim2.fromOffset(9, 9), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = (k % 2 == 0) and B or white, BorderSizePixel = 0, ZIndex = 204, Parent = layer}, {U.corner(5)})
+				anim[#anim + 1] = function(t) local a = t * (1.6 - k * 0.3) + k * 2 dot.Position = UDim2.new(0.5, math.cos(a) * r, 0.36, math.sin(a) * r) end
+			end
+		else
+			local star = U.starIcon(layer, 80, 203)
+			star.AnchorPoint, star.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.36)
+			task.spawn(function()
+				task.wait(0.6)
+				while alive and not finished do
+					local ring = new("Frame", {Size = UDim2.fromOffset(80, 80), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), BackgroundTransparency = 1, ZIndex = 202, Parent = layer},
+						{U.corner(300)})
+					local rs = new("UIStroke", {Thickness = 3, Color = (math.random() < 0.5) and A or B, Parent = ring})
+					tw(ring, 1.4, {Size = UDim2.fromOffset(vp.X * 0.9, vp.X * 0.9)}, Enum.EasingStyle.Quad) tw(rs, 1.4, {Transparency = 1}, Enum.EasingStyle.Quad)
+					task.delay(1.5, function() pcall(function() ring:Destroy() end) end)
+					task.wait(0.55)
+				end
+			end)
+		end
+
+		-- título 3D
+		local text = (S.T3Text ~= "" and S.T3Text) or "CELEST HUB"
+		local tsize = math.clamp(math.floor(vp.Y * 0.08), 26, 58)
+		local h3 = X.make3D(layer, text, tsize, 8, math.clamp(#text * tsize * 0.8, 160, vp.X), Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.64), 210)
+		local hs = new("UIScale", {Scale = 0, Parent = h3.root})
+		h3.root.Rotation = -18
+		task.delay(1.2, function() if not finished then tw(hs, 0.8, {Scale = 1}, Enum.EasingStyle.Back) tw(h3.root, 0.8, {Rotation = 0}, Enum.EasingStyle.Back) end end)
+		local sub = new("TextLabel", {Size = UDim2.new(1, 0, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.64, tsize * 0.9 + 18), BackgroundTransparency = 1,
+			Text = "Blox Fruits Edition  ✦  Plus", TextSize = 11, Font = fnt(false), TextColor3 = Color3.fromRGB(190, 195, 220), TextTransparency = 1, ZIndex = 205, Parent = layer})
+		task.delay(2.2, function() if not finished then tw(sub, 0.8, {TextTransparency = 0.1}) end end)
+
+		-- barra, status e pular
+		local barW = math.clamp(vp.X * 0.4, 180, 340)
+		local bar = new("Frame", {Size = UDim2.fromOffset(barW, 5), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.84), BackgroundColor3 = white,
+			BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 205, Parent = layer}, {U.corner(3)})
+		local fill = new("Frame", {Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 206, Parent = bar}, {U.corner(3), new("UIGradient", {Color = ColorSequence.new(A, B)})})
+		local status = new("TextLabel", {Size = UDim2.fromOffset(barW, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.84, -15), BackgroundTransparency = 1, Text = "",
+			TextSize = 10, Font = fnt(false), TextColor3 = Color3.fromRGB(200, 205, 225), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 205, Parent = layer})
+		local pct = new("TextLabel", {Size = UDim2.fromOffset(barW, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.84, -15), BackgroundTransparency = 1, Text = "0%",
+			TextSize = 10, Font = fnt(true), TextColor3 = A, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 205, Parent = layer})
+		if S.IntroSkip then
+			new("TextLabel", {Size = UDim2.new(1, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.95), BackgroundTransparency = 1,
+				Text = P("toque para pular|tap to skip"), TextSize = 10, Font = fnt(false), TextColor3 = Color3.fromRGB(130, 135, 160), ZIndex = 205, Parent = layer})
+		end
+		layer.InputBegan:Connect(function(i)
+			if S.IntroSkip and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then skip = true end
+		end)
+		local steps = {"Iniciando...|Starting...", "Carregando módulos...|Loading modules...", "Sincronizando Blox Fruits...|Syncing Blox Fruits...", "Aplicando tema...|Applying theme...", "Pronto!|Ready!"}
+		local t0i, rc = tick(), nil
+		local function finish()
+			if finished then return end
+			finished = true
+			if rc then rc:Disconnect() end
+			local flash = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = white, BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 250, Parent = layer})
+			tw(flash, 0.5, {BackgroundTransparency = 1}) tw(ls, 0.7, {Scale = 1.25}) tw(layer, 0.6, {GroupTransparency = 1}, Enum.EasingStyle.Quad)
+			task.delay(0.3, function() if onDone then pcall(onDone) end end)
+			task.delay(0.8, function() pcall(function() layer:Destroy() end) U.introActive = false end)
+		end
+		rc = track(RS.RenderStepped:Connect(function(dt)
+			if finished then return end
+			dt = math.min(dt, 0.05)
+			local el = tick() - t0i
+			local prog = math.clamp(el / dur, 0, 1)
+			for _, f in ipairs(anim) do pcall(f, el, dt) end
+			pcall(X.paint3D, h3, el)
+			local p = 1 - (1 - prog) ^ 2
+			fill.Size = UDim2.new(p, 0, 1, 0)
+			pct.Text = math.floor(p * 100) .. "%"
+			status.Text = P(steps[math.clamp(math.floor(prog * 4) + 1, 1, 5)])
+			if (prog >= 1 and el > dur + 0.3) or skip then finish() end
+		end))
+	end
+end)
+
+------------------------------------------------------------------
+-- LIMPEZA AO DESCARREGAR
+------------------------------------------------------------------
+U.onUnload[#U.onUnload + 1] = function()
+	local X = U.X
+	pcall(function() X.tag.bb:Destroy() end)
+	pcall(function() X.blur:Destroy() end)
+	pcall(function() X.music:Stop() X.music:Destroy() end)
+	pcall(function() X.plat:Destroy() end)
+	pcall(function() X.side3.root:Destroy() end)
+	pcall(function() cam.CameraSubject = GM.hum() end)
+	pcall(function()
+		local h = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+		if h then h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer end
+	end)
+end
+]==]
+
+local ok, src = pcall(function() return game:HttpGet(HUB_URL) end)
+if not ok or type(src) ~= "string" or #src < 1000 then
+	warn("[Celest Plus] Não consegui baixar o Celest Hub. Verifique a internet ou o link.")
+	return
+end
+local fn, err = loadstring(src .. "\n" .. PLUS)
+if not fn then
+	warn("[Celest Plus] Erro ao montar o script: " .. tostring(err))
+	return
+end
+fn()
