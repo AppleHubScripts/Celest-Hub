@@ -2461,3 +2461,1690 @@ end)()
 end)()
 
 -- Pronto: o hub abre sozinho logo depois deste ponto (a Parte 1 chama U.boot).
+-- ===== CELEST HUB · PARTE 3A de 2 (cole logo ABAIXO da Parte 2, no MESMO script) =====
+if not (U and U.addPage and U.defaults and GM and THEMES and ORD and U.starIcon and U.avatar and U.makeDrag and U.constellation) then
+	warn("[Celest Hub] Cole a Parte 3A DEPOIS da Parte 2, no mesmo script.")
+	return
+end
+
+U.defaults({
+	SoundPack = "Default", SfxClick = true, SfxToggle = true, SfxTab = true, SfxOpen = true, SfxToast = true, SfxIntro = true, NotifVol = 100,
+	AmbOn = false, AmbId = "", AmbVol = 25, AmbOnlyOpen = true, CustomClick = "", CustomOpen = "",
+	TitleText = "CELEST HUB", TitleFont = "Auto", T3Side = true, T3Hero = true, T3Depth = 6, T3Anim = "Parallax", T3Speed = 100, T3Glow = true,
+	LogoIcon = "Star", LogoImage = "", LaunchIcon = "Star", LaunchImage = "", LaunchShape = "Rounded", LaunchSize = 52, LaunchAlpha = 5, IconPack = "Default", TabIcons = {},
+	ProfStatus = "", ProfMood = "✦", ProfFruit = "", ProfPron = "", ProfLink = "", ProfShape = "Circle", ProfNameFx = "None", ProfNameSize = 15, SideNameFx = "None",
+	ProfBannerId = "", ProfCardStyle = "Glass", ProfShowDays = true, ProfShowFruit = true, ProfFrameThick = 2, ProfSlots = {},
+	TagText = "Celest User", TagIcon = "✦", TagStyle = "Gradient", TagColor = "Theme", TagR = 143, TagG = 155, TagB = 255, TagAnim = "Shine",
+	TagInCard = true, TagInSide = true, TagOverhead = false, TagSize = 100,
+})
+U.run = function(f) local ok, e = pcall(f) if not ok then warn("[Celest Hub] " .. tostring(e)) end end
+U.hooks3 = {}
+local function hook3(f) U.hooks3[#U.hooks3 + 1] = f end
+function U.applyAll3() for _, f in ipairs(U.hooks3) do pcall(f) end end
+local function digits(s) return (tostring(s):gsub("%D", "")) end
+brandSub.Text = "Blox Fruits Edition • v1.2"
+
+------------------------------------------------------------------
+-- 1) SONS: pacotes, volumes por evento, ambiente, IDs próprios
+------------------------------------------------------------------
+U.run(function()
+	local S1, S2, S3 = "rbxasset://sounds/button.wav", "rbxasset://sounds/switch.wav", "rbxasset://sounds/snap.mp3"
+	local S4, S5, S6 = "rbxasset://sounds/electronicpingshort.wav", "rbxasset://sounds/clickfast.wav", "rbxasset://sounds/bass.mp3"
+	local S7, S8, S9 = "rbxasset://sounds/impact_water.mp3", "rbxasset://sounds/Rocket whoosh 01.mp3", "rbxasset://sounds/victory.wav"
+	local function e(id, sp, vol) return {id, sp or 1, vol or 1} end
+	local PK = {
+		Default = {click = e(S1), toggle = e(S2), tab = e(S1, 1.18, 0.8), open = e(S3), close = e(S3, 0.8), toast = e(S4, 1, 0.8), error = e(S6, 1.5), success = e(S4, 1.35), intro = e(S8, 1, 0.9), hit = e(S6, 0.9)},
+		Soft = {click = e(S3, 1.25, 0.5), toggle = e(S3, 1.05, 0.5), tab = e(S3, 1.4, 0.4), open = e(S3, 0.9, 0.5), close = e(S3, 0.75, 0.5), toast = e(S4, 0.9, 0.45), error = e(S6, 1.7, 0.5), success = e(S4, 1.1, 0.45), intro = e(S8, 0.9, 0.6), hit = e(S6, 1.1, 0.6)},
+		Crystal = {click = e(S4, 1.5, 0.6), toggle = e(S4, 1.25, 0.6), tab = e(S4, 1.7, 0.5), open = e(S4, 0.9), close = e(S4, 0.7), toast = e(S4, 1.1, 0.8), error = e(S4, 0.55), success = e(S4, 1.8, 0.8), intro = e(S4, 0.8), hit = e(S7, 1.2, 0.7)},
+		Retro = {click = e(S5, 1, 0.8), toggle = e(S5, 1.4, 0.8), tab = e(S5, 0.8, 0.8), open = e(S5, 1.8), close = e(S5, 0.6), toast = e(S5, 2, 0.7), error = e(S6, 1.8), success = e(S5, 2.2), intro = e(S9, 1.2, 0.5), hit = e(S6, 1.3)},
+		Deep = {click = e(S6, 1.9, 0.5), toggle = e(S6, 1.6, 0.5), tab = e(S6, 2.2, 0.4), open = e(S6, 1.1, 0.8), close = e(S6, 0.8, 0.8), toast = e(S6, 1.5, 0.5), error = e(S6, 0.7, 0.8), success = e(S6, 1.35, 0.6), intro = e(S8, 0.7), hit = e(S6, 0.7)},
+	}
+	local KEY = {click = "SfxClick", toggle = "SfxToggle", tab = "SfxTab", open = "SfxOpen", close = "SfxOpen", toast = "SfxToast", error = "SfxToast", success = "SfxToast", intro = "SfxIntro", hit = "SfxIntro"}
+	local function play(ev)
+		if not S.Sounds or S.SoundPack == "Mute" then return end
+		local k = KEY[ev]
+		if k and S[k] == false then return end
+		local def = (PK[S.SoundPack] or PK.Default)[ev]
+		if not def then return end
+		local id, sp, vol = def[1], def[2], def[3]
+		local cid, oid = digits(S.CustomClick), digits(S.CustomOpen)
+		if ev == "click" and cid ~= "" then id, sp = "rbxassetid://" .. cid, 1 end
+		if (ev == "open" or ev == "close") and oid ~= "" then id, sp = "rbxassetid://" .. oid, 1 end
+		local v = S.Volume / 100 * vol * 0.7
+		if k == "SfxToast" then v = v * S.NotifVol / 100 end
+		pcall(function()
+			local s = Instance.new("Sound")
+			s.SoundId, s.Volume, s.PlaybackSpeed = id, v, sp
+			s.Parent = SoundService
+			s:Play()
+			Debris:AddItem(s, 3)
+		end)
+	end
+	U.play = play
+	function U.sfx(kind)
+		if kind == "click" then
+			local tok = (U._ck or 0) + 1
+			U._ck = tok
+			task.defer(function() if U._ck == tok and tick() - (U._tabAt or 0) > 0.15 then play("click") end end)
+		elseif kind == "open" then play(shown and "open" or "close")
+		else play(kind) end
+	end
+	local _sp = showPage
+	showPage = function(id)
+		if id ~= cur and pages[id] then U._tabAt = tick(); play("tab") end
+		return _sp(id)
+	end
+	U.showPage = showPage
+	local _toast = toast
+	U.alog = {}
+	toast = function(title, msg, dur)
+		local t, m = P(tostring(title)), P(tostring(msg))
+		table.insert(U.alog, 1, os.date("%H:%M") .. "  " .. t .. " — " .. m)
+		if #U.alog > 40 then table.remove(U.alog) end
+		local low = t:lower()
+		play((low:find("erro", 1, true) or low:find("error", 1, true)) and "error" or "toast")
+		return _toast(title, msg, dur)
+	end
+	U.toast = toast
+	local amb = Instance.new("Sound")
+	amb.Name, amb.Looped, amb.Parent = "CelestAmbient", true, SoundService
+	U.loop(1, function()
+		local id = digits(S.AmbId)
+		if S.AmbOn and id ~= "" and (shown or not S.AmbOnlyOpen) then
+			local sid = "rbxassetid://" .. id
+			if amb.SoundId ~= sid then amb.SoundId = sid end
+			amb.Volume = S.AmbVol / 100
+			if not amb.IsPlaying then amb:Play() end
+		elseif amb.IsPlaying then amb:Pause() end
+	end)
+	table.insert(U.onUnload, function() pcall(function() amb:Destroy() end) end)
+
+	ORD.sounds = 10.7
+	local sc = U.addPage("sounds", "Sons|Sounds", "♬")
+	section(sc, "Pacote de sons|Sound pack")
+	local g = group(sc, "sounds")
+	dropdown(g, "Pacote|Pack", {{"Default", "Padrão|Default"}, {"Soft", "Suave|Soft"}, {"Crystal", "Cristal|Crystal"}, {"Retro", "Retrô|Retro"}, {"Deep", "Grave|Deep"}, {"Mute", "Mudo|Mute"}}, "SoundPack", function() play("success") end)
+	toggle(g, "Sons da interface|Interface sounds", "Sounds")
+	slider(g, "Volume geral|Master volume", 5, 100, "Volume", nil, "%")
+	slider(g, "Volume dos avisos|Alert volume", 0, 150, "NotifVol", nil, "%")
+	section(sc, "Eventos|Events")
+	g = group(sc, "sounds")
+	toggle(g, "Cliques|Clicks", "SfxClick")
+	toggle(g, "Interruptores|Switches", "SfxToggle")
+	toggle(g, "Troca de aba|Tab change", "SfxTab")
+	toggle(g, "Abrir e fechar o painel|Open and close the panel", "SfxOpen")
+	toggle(g, "Avisos|Alerts", "SfxToast")
+	toggle(g, "Intro|Intro", "SfxIntro")
+	section(sc, "Testar|Test")
+	g = group(sc, "sounds")
+	for _, t in ipairs({{"click", "Clique|Click"}, {"toggle", "Interruptor|Switch"}, {"tab", "Aba|Tab"}, {"open", "Abrir|Open"}, {"toast", "Aviso|Alert"}, {"success", "Sucesso|Success"}, {"error", "Erro|Error"}}) do
+		button(g, t[2], function() play(t[1]) end)
+	end
+	section(sc, "Sons personalizados (ID)|Custom sounds (ID)", "Cole o ID de um som do Roblox (só números). Vazio = som do pacote.|Paste a Roblox sound ID (numbers only). Empty = pack sound.")
+	g = group(sc, "sounds")
+	input(g, "Som do clique|Click sound", "123456789", function(t) S.CustomClick = t; toast("Sons|Sounds", "Clique ✔|Click ✔", 2) end)
+	input(g, "Som de abrir e fechar|Open and close sound", "123456789", function(t) S.CustomOpen = t; toast("Sons|Sounds", "Abrir ✔|Open ✔", 2) end)
+	button(g, "Remover sons personalizados|Remove custom sounds", function() S.CustomClick, S.CustomOpen = "", ""; toast("Sons|Sounds", "OK", 2) end)
+	section(sc, "Música ambiente|Ambient music")
+	g = group(sc, "sounds")
+	toggle(g, "Música ambiente|Ambient music", "AmbOn")
+	input(g, "ID da música|Music ID", "123456789", function(t) S.AmbId = t; toast("Ambiente|Ambient", "ID ✔", 2) end)
+	slider(g, "Volume ambiente|Ambient volume", 2, 80, "AmbVol", nil, "%")
+	toggle(g, "Só com o painel aberto|Only while the panel is open", "AmbOnlyOpen")
+end)
+
+------------------------------------------------------------------
+-- 2) 30 TEMAS NOVOS (total 42)
+------------------------------------------------------------------
+U.run(function()
+	local list = {
+		{"Sakura", "#1a1017", "#20141c", "#291a24", "#3d2535", "#fff0f6", "#b88aa2", "#4a2c3e", "#1a0a12", "#ff8fc0", "#ffb3d6"},
+		{"Matcha", "#0f1510", "#131b14", "#19231b", "#28392b", "#eef8ea", "#86a27f", "#314635", "#0b140c", "#9be37a", "#d6f06a"},
+		{"Royal", "#0b0b1f", "#10102b", "#171740", "#26266b", "#ecebff", "#8785c9", "#2f2f78", "#090920", "#7c6cff", "#4fa2ff"},
+		{"Ember", "#150a07", "#1c0e0a", "#26130e", "#40221a", "#ffeee6", "#bf8f7e", "#522b20", "#140704", "#ff6a3d", "#ffb03d"},
+		{"Glacier", "#09141c", "#0d1b25", "#12242f", "#1e3a4b", "#e8f7ff", "#7fb0c8", "#28485c", "#07121a", "#5ad1ff", "#9ee7ff"},
+		{"Mocha", "#17110e", "#1d1612", "#261c17", "#3b2c24", "#f6ece3", "#b39a86", "#4a372c", "#150d09", "#d4a373", "#e9c9a0"},
+		{"Neon", "#0a0a12", "#0f0f1b", "#151526", "#26264a", "#ffffff", "#8a8ab8", "#2e2e5a", "#07070f", "#39ff9c", "#00d9ff"},
+		{"Void", "#000000", "#060608", "#0c0c10", "#1a1a22", "#ececf4", "#6e6e86", "#25252f", "#000000", "#a78bfa", "#22d3ee"},
+		{"Cherry", "#17090d", "#1e0d12", "#281218", "#43202a", "#ffeef2", "#c08a98", "#542533", "#14060a", "#ff4d6d", "#ff8fa3"},
+		{"Peacock", "#051416", "#081b1e", "#0d2528", "#164247", "#e3fbfb", "#72a9ad", "#1f5359", "#041214", "#00d4c8", "#3b82f6"},
+		{"Twilight", "#120d24", "#181030", "#20173f", "#342666", "#f0ecff", "#9a90c8", "#40308a", "#0f0a20", "#ff9a3c", "#8f6cff"},
+		{"Mono", "#0f0f0f", "#151515", "#1c1c1c", "#2b2b2b", "#fafafa", "#888888", "#383838", "#0a0a0a", "#f5f5f5", "#a3a3a3"},
+		{"Blood", "#0d0000", "#150303", "#1f0707", "#381010", "#ffeaea", "#b07070", "#4a1515", "#0a0000", "#e60000", "#ff5a36"},
+		{"Abyss", "#040a14", "#07101e", "#0c192d", "#15294a", "#e3efff", "#6f89b5", "#1e3a68", "#030812", "#3b82f6", "#06b6d4"},
+		{"Toxic", "#0a1405", "#0f1c08", "#162a0d", "#264616", "#efffdc", "#86ae60", "#305a1a", "#081004", "#a3ff00", "#2bd600"},
+		{"Plum", "#170a1c", "#1e0f24", "#28142f", "#43224d", "#fbeaff", "#b48ac0", "#55296a", "#12071a", "#d946ef", "#8b5cf6"},
+		{"Lilac", "#f6f0ff", "#e9defb", "#ffffff", "#d9cbf0", "#24123d", "#7d6a9e", "#cdbfe6", "#ffffff", "#8b5cf6", "#ec4899"},
+		{"Peach", "#fff4ec", "#ffe5d4", "#ffffff", "#f2cdb4", "#3a1d0e", "#a07258", "#e8c9b2", "#ffffff", "#ff7a45", "#ff4d8d"},
+		{"Cloud", "#f3f6fb", "#e3e9f4", "#ffffff", "#d3dcec", "#14213d", "#66779a", "#c7d2e6", "#ffffff", "#2563eb", "#06b6d4"},
+		{"Latte", "#f2f8ee", "#e0eed8", "#ffffff", "#cfe2c3", "#1a2e12", "#6a8a5a", "#c4d9b6", "#ffffff", "#5aa02c", "#a3c936"},
+		{"Sapphire", "#050b1f", "#0a1433", "#10204d", "#1d3678", "#e8efff", "#7d93cc", "#27408a", "#040918", "#4d7cff", "#7aa2ff"},
+		{"Amethyst", "#110820", "#190d2e", "#23133f", "#3a2166", "#f5ecff", "#a98bd0", "#442878", "#0e0618", "#b05cff", "#e09bff"},
+		{"Jade", "#04120d", "#08201a", "#0e3328", "#17543f", "#e6fff3", "#6fb59a", "#1d6b4e", "#030e0a", "#00c98d", "#5be9c0"},
+		{"Obsidian", "#08080a", "#101013", "#17171c", "#26262e", "#f4f1ea", "#8d897f", "#33333d", "#050507", "#e8c36a", "#ffdf94"},
+		{"Vaporwave", "#1a0b2e", "#241040", "#301757", "#4b2580", "#fff0fb", "#c9a3e8", "#5a2f99", "#13071f", "#ff71ce", "#01cdfe"},
+		{"Sunrise", "#1c0e14", "#27141d", "#341b27", "#522a3c", "#fff3ec", "#c9979a", "#633449", "#150a0e", "#ffb347", "#ff5f6d"},
+		{"Orchid", "#160a1f", "#1f1030", "#2a1642", "#442466", "#fbeaff", "#b48ac8", "#552c7e", "#10071a", "#c471ed", "#f64f9c"},
+		{"Cobalt", "#040a1a", "#08122e", "#0e1d49", "#1b3578", "#e6f0ff", "#6e8cc6", "#264a96", "#030812", "#0066ff", "#00c2ff"},
+		{"Polar", "#f1f6fb", "#e0eaf5", "#ffffff", "#cddbeb", "#0f2236", "#5c7590", "#c2d3e6", "#ffffff", "#2f89ff", "#7ad0ff"},
+		{"Honey", "#1a1405", "#241c08", "#30250d", "#4f3c14", "#fff8e1", "#bfa66a", "#654b18", "#120d03", "#fbbf24", "#f97316"},
+	}
+	for _, t in ipairs(list) do
+		if not THEMES[t[1]] then
+			THEMES[t[1]] = Th(t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9], t[10], t[11])
+			THEME_ORDER[#THEME_ORDER + 1] = t[1]
+		end
+	end
+end)
+
+------------------------------------------------------------------
+-- 3) MAIS FONTES (total ~45)
+------------------------------------------------------------------
+U.run(function()
+	local extra = {
+		{"Gotham", "Gotham", "GothamBold"}, {"GothamBlack", "GothamBlack"}, {"GothamSemi", "GothamSemibold"}, {"SourceSans", "SourceSans", "SourceSansBold"},
+		{"SourceSemi", "SourceSansSemibold"}, {"SourceLight", "SourceSansLight"}, {"SourceItalic", "SourceSansItalic"}, {"Builder", "BuilderSans", "BuilderSansBold"},
+		{"BuilderMed", "BuilderSansMedium", "BuilderSansExtraBold"}, {"Roboto", "Roboto"}, {"Condensed", "RobotoCondensed"}, {"RobotoMono", "RobotoMono"},
+		{"Ubuntu", "Ubuntu"}, {"Oswald", "Oswald"}, {"Jura", "Jura"}, {"Michroma", "Michroma"}, {"Bangers", "Bangers"}, {"Fredoka", "FredokaOne"},
+		{"Garamond", "Garamond"}, {"Bodoni", "Bodoni"}, {"Fondamento", "Fondamento"}, {"Antique", "Antique"}, {"Fantasy", "Fantasy"},
+		{"Typewriter", "SpecialElite"}, {"Creepster", "Creepster"}, {"Indie", "IndieFlower"}, {"Patrick", "PatrickHand"}, {"Kalam", "Kalam"},
+		{"Cartoon", "Cartoon"}, {"Lucky", "LuckiestGuy"}, {"Sarpanch", "Sarpanch"}, {"Titillium", "TitilliumWeb"}, {"Josefin", "JosefinSans"},
+		{"Amatic", "AmaticSC"}, {"Denk", "DenkOne"}, {"Marker", "PermanentMarker"}, {"Arial", "Arial", "ArialBold"}, {"Gothic", "GrenzeGotisch"}, {"Legacy", "Legacy"},
+	}
+	for _, t in ipairs(extra) do
+		if not FONTS[t[1]] then addFont(t[1], t[2], t[3]) end
+		if FONTS[t[1]] then
+			local have = false
+			for _, k in ipairs(FONT_LIST) do if k == t[1] then have = true break end end
+			if not have then FONT_LIST[#FONT_LIST + 1] = t[1] end
+		end
+	end
+end)
+
+------------------------------------------------------------------
+-- 4) MARCA: título 3D, ícone da barra, ícone do botão, pacotes de ícones
+------------------------------------------------------------------
+U.run(function()
+	ORD.brand = 10.5
+	local GLYPH = {Moon = "☾", Diamond = "◆", Crown = "♛", Heart = "♥", Bolt = "⚡", Flower = "✿", Comet = "☄", Sun = "☀", Sword = "⚔"}
+	U.GLYPH = GLYPH
+	local function tfont() local f = FONTS[S.TitleFont] return f and f[2] or fnt(true) end
+	local titles = {}
+	function U.title3D(parent, text, size, depth, align, z)
+		z = z or 5
+		depth = math.clamp(depth, 1, 10)
+		local h = new("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size + depth * 2 + 12), ZIndex = z, Parent = parent})
+		local o = {h = h, depth = depth, layers = {}}
+		local function lbl(zi)
+			return new("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextSize = size, Font = tfont(), TextColor3 = white,
+				TextXAlignment = align or XC, TextYAlignment = Enum.TextYAlignment.Center, ZIndex = zi, Parent = h})
+		end
+		o.glow = lbl(z)
+		o.glow.TextTransparency = 0.8
+		o.glowS = new("UIStroke", {Thickness = 7, Transparency = 0.88, Parent = o.glow})
+		for i = depth, 1, -1 do o.layers[i] = lbl(z + 1 + (depth - i)) end
+		o.front = lbl(z + depth + 2)
+		o.fg = new("UIGradient", {Rotation = 90, Parent = o.front})
+		o.fs = new("UIStroke", {Thickness = 1, Color = white, Transparency = 0.65, Parent = o.front})
+		function o.paint()
+			o.glow.TextColor3, o.glowS.Color = T.acc, T.acc
+			for i, l in pairs(o.layers) do l.TextColor3 = T.acc2:Lerp(Color3.new(0, 0, 0), 0.3 + 0.55 * i / depth) end
+			o.fg.Color = ColorSequence.new(T.acc:Lerp(white, 0.25), T.acc2)
+		end
+		function o.alpha(a)
+			for _, l in pairs(o.layers) do l.TextTransparency = a end
+			o.front.TextTransparency = a
+			o.glow.TextTransparency = math.max(a, 0.8)
+			o.fs.Transparency = math.max(a, 0.65)
+			o.glowS.Transparency = math.max(a, 0.88)
+		end
+		function o.alphaTo(a, t)
+			for _, l in pairs(o.layers) do tw(l, t, {TextTransparency = a}, Enum.EasingStyle.Quad) end
+			tw(o.front, t, {TextTransparency = a}, Enum.EasingStyle.Quad)
+			tw(o.fs, t, {Transparency = math.max(a, 0.65)}, Enum.EasingStyle.Quad)
+		end
+		o.paint()
+		titles[#titles + 1] = o
+		return o
+	end
+	repaints[#repaints + 1] = function() for _, o in ipairs(titles) do pcall(o.paint) end end
+	U.onFrame(function(dt, t)
+		local m, sp = S.ReducedMotion and "Static" or S.T3Anim, S.T3Speed / 100
+		for i = #titles, 1, -1 do
+			local o = titles[i]
+			if not o.h.Parent then table.remove(titles, i)
+			elseif o.h.Visible then
+				local ox, oy, bob = 0.9, 1.0, 0
+				if m == "Parallax" then local a = t * 0.9 * sp; ox, oy = math.cos(a) * 1.1, 0.9 + 0.5 * math.sin(a)
+				elseif m == "Float" then bob = math.sin(t * 2 * sp) * 1.5 end
+				for k = 1, o.depth do o.layers[k].Position = UDim2.fromOffset(ox * k, oy * k + bob) end
+				o.front.Position = UDim2.fromOffset(-ox * o.depth * 0.25, -oy * o.depth * 0.25 + bob)
+				o.glow.Position = UDim2.fromOffset(0, bob)
+				o.glow.Visible = S.T3Glow
+			end
+		end
+	end)
+
+	-- cartão de título 3D no Painel
+	local hero
+	local function buildHero()
+		if hero then pcall(function() hero:Destroy() end) hero = nil end
+		local hsc = pages.home and pages.home.sc
+		if not (S.T3Hero and hsc) then return end
+		hero = new("Frame", {Size = UDim2.new(1, 0, 0, 106), BackgroundColor3 = T.card, BackgroundTransparency = glassCard(), BorderSizePixel = 0, ClipsDescendants = true, LayoutOrder = 0, Parent = hsc}, {corner(8)})
+		bind(hero, "BackgroundColor3", "card"); stroke(hero, "line", 1)
+		U.constellation(hero, {{40, 22}, {92, 52}, {140, 30}, {196, 64}, {246, 38}}, {{1, 2}, {2, 3}, {3, 4}, {4, 5}}, 0.6, 1)
+		U.constellation(hero, {{300, 70}, {350, 40}, {400, 66}, {448, 34}}, {{1, 2}, {2, 3}, {3, 4}}, 0.62, 1)
+		local t3 = U.title3D(hero, S.TitleText, 30, S.T3Depth, XC, 3)
+		t3.h.Position = UDim2.fromOffset(0, 8)
+		if U.makeTag then
+			local tg = U.makeTag(hero, 18, 4)
+			tg.holder.AnchorPoint = Vector2.new(0.5, 0)
+			tg.holder.Position = UDim2.new(0.5, 0, 0, 78)
+		end
+	end
+	-- título 3D pequeno na barra lateral
+	local sideT3
+	local function applySide()
+		if sideT3 then pcall(function() sideT3.h:Destroy() end) sideT3 = nil end
+		brand.Visible = (not S.T3Side) and not S.Compact
+		if S.T3Side and not S.Compact then
+			sideT3 = U.title3D(side, S.TitleText, 12, math.clamp(math.floor(S.T3Depth / 3), 1, 4), XL, 6)
+			sideT3.h.Position, sideT3.h.Size = UDim2.fromOffset(46, 8), UDim2.new(1, -52, 0, 22)
+		end
+	end
+	function U.rebuild3D() applySide(); buildHero() end
+	hook3(U.rebuild3D)
+
+	-- ícone da barra lateral
+	local logoG = txt({Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(13, 12), Text = "", TextSize = 20, ZIndex = 5, Visible = false, Parent = side}, true, "acc")
+	local logoI = new("ImageLabel", {Size = UDim2.fromOffset(26, 26), Position = UDim2.fromOffset(14, 13), BackgroundTransparency = 1, ZIndex = 5, Visible = false, Parent = side}, {corner(6)})
+	local function applyLogo()
+		local k, id = S.LogoIcon, digits(S.LogoImage)
+		logo.Visible = (k == "Star") or (k == "Image" and id == "")
+		logoG.Visible = GLYPH[k] ~= nil
+		if GLYPH[k] then logoG.Text = GLYPH[k] end
+		logoI.Visible = (k == "Image" and id ~= "")
+		if logoI.Visible then logoI.Image = "rbxassetid://" .. id end
+		logoG.Position = S.Compact and UDim2.new(0.5, -14, 0, 12) or UDim2.fromOffset(13, 12)
+		logoI.Position = S.Compact and UDim2.new(0.5, -13, 0, 13) or UDim2.fromOffset(14, 13)
+	end
+	hook3(applyLogo)
+	-- ícone do botão flutuante
+	local lg = txt({Size = UDim2.fromScale(1, 1), Text = "", TextSize = 26, ZIndex = 62, Visible = false, Parent = launcher}, true, "acc")
+	local li = new("ImageLabel", {Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), BackgroundTransparency = 1, ZIndex = 62, Visible = false, Parent = launcher}, {corner(8)})
+	local function applyLauncher()
+		local k, id = S.LaunchIcon, digits(S.LaunchImage)
+		lstar.Visible = (k == "Star") or (k == "Image" and id == "")
+		lg.Visible = GLYPH[k] ~= nil
+		if GLYPH[k] then lg.Text = GLYPH[k] end
+		li.Visible = (k == "Image" and id ~= "")
+		if li.Visible then li.Image = "rbxassetid://" .. id end
+		local sz = S.LaunchSize
+		launcher.Size = UDim2.fromOffset(sz, sz)
+		lg.TextSize = math.floor(sz * 0.5)
+		launcher.BackgroundTransparency = S.LaunchAlpha / 100
+		local uc = launcher:FindFirstChildOfClass("UICorner")
+		if uc then uc.CornerRadius = UDim.new(0, S.LaunchShape == "Circle" and sz or (S.LaunchShape == "Square" and 4 or 12)) end
+	end
+	hook3(applyLauncher)
+	-- pacotes de ícones das abas
+	local PACKS = {
+		Geometric = {about = "◈", home = "◇", auto = "⬡", fruits = "⬢", tp = "➶", esp = "◎", char = "◍", inv = "▣", wh = "✉", profile = "◉", look = "❂", cfg = "⚙",
+			codes = "⌘", grind = "⌬", gallery = "❖", brand = "⬖", fx = "✺", sounds = "♬", systems = "▤"},
+		Cosmic = {about = "☄", home = "☾", auto = "✶", fruits = "✿", tp = "➤", esp = "◉", char = "☻", inv = "❒", wh = "✉", profile = "♛", look = "✺", cfg = "✦",
+			codes = "✪", grind = "☀", gallery = "❋", brand = "✧", fx = "❂", sounds = "♪", systems = "⌬"},
+		Emoji = {about = "ℹ", home = "🏠", auto = "⚙", fruits = "🍎", tp = "🧭", esp = "👁", char = "🏃", inv = "🎒", wh = "📨", profile = "👤", look = "🎨", cfg = "🔧",
+			codes = "🎁", grind = "🔥", gallery = "🖼", brand = "✨", fx = "🌟", sounds = "🔊", systems = "🧰"},
+		Dots = setmetatable({}, {__index = function() return "●" end}),
+	}
+	local orig = {}
+	local function applyIcons()
+		local pack = PACKS[S.IconPack]
+		for id, p in pairs(pages) do
+			orig[id] = orig[id] or p.ic.Text
+			p.ic.Text = S.TabIcons[id] or (pack and pack[id]) or orig[id]
+		end
+	end
+	hook3(applyIcons)
+	local _al = U.applyLayout
+	U.applyLayout = function() _al(); applySide(); applyLogo(); if U.sideTagLayout then U.sideTagLayout() end end
+
+	local sc = U.addPage("brand", "Marca|Brand", "✧")
+	local tfo = {{"Auto", "Automática|Auto"}}
+	for _, k in ipairs(FONT_LIST) do tfo[#tfo + 1] = k end
+	local iconOpts = {{"Star", "Estrela|Star"}, {"Moon", "Lua|Moon"}, {"Diamond", "Diamante|Diamond"}, {"Crown", "Coroa|Crown"}, {"Heart", "Coração|Heart"}, {"Bolt", "Raio|Bolt"},
+		{"Flower", "Flor|Flower"}, {"Comet", "Cometa|Comet"}, {"Sun", "Sol|Sun"}, {"Sword", "Espada|Sword"}, {"Image", "Imagem (ID)|Image (ID)"}}
+	section(sc, "Título 3D|3D title", "O título aparece na intro, no Painel e na barra lateral.|The title shows in the intro, on Home and in the sidebar.")
+	local g = group(sc, "brand")
+	input(g, "Texto do título|Title text", "CELEST HUB", function(t) S.TitleText = t:upper():sub(1, 18); U.rebuild3D() end)
+	dropdown(g, "Fonte do título|Title font", tfo, "TitleFont", function() U.rebuild3D() end)
+	slider(g, "Profundidade 3D|3D depth", 1, 10, "T3Depth", function() U.rebuild3D() end, " px")
+	dropdown(g, "Animação|Animation", {{"Parallax", "Parallax"}, {"Float", "Flutuar|Float"}, {"Static", "Estático|Static"}}, "T3Anim")
+	slider(g, "Velocidade|Speed", 20, 300, "T3Speed", nil, "%")
+	toggle(g, "Brilho atrás do título|Glow behind the title", "T3Glow")
+	toggle(g, "Título 3D na barra lateral|3D title in the sidebar", "T3Side", function() U.rebuild3D() end)
+	toggle(g, "Cartão de título no Painel|Title card on Home", "T3Hero", function() U.rebuild3D() end)
+	section(sc, "Ícone da barra lateral|Sidebar icon")
+	g = group(sc, "brand")
+	dropdown(g, "Ícone|Icon", iconOpts, "LogoIcon", applyLogo)
+	input(g, "ID da imagem (só números)|Image ID (numbers only)", "123456789", function(t) S.LogoImage = t; S.LogoIcon = "Image"; syncAll(); applyLogo() end)
+	section(sc, "Botão flutuante|Floating button")
+	g = group(sc, "brand")
+	dropdown(g, "Ícone|Icon", iconOpts, "LaunchIcon", applyLauncher)
+	input(g, "ID da imagem (só números)|Image ID (numbers only)", "123456789", function(t) S.LaunchImage = t; S.LaunchIcon = "Image"; syncAll(); applyLauncher() end)
+	dropdown(g, "Formato|Shape", {{"Rounded", "Arredondado|Rounded"}, {"Circle", "Círculo|Circle"}, {"Square", "Quadrado|Square"}}, "LaunchShape", applyLauncher)
+	slider(g, "Tamanho|Size", 38, 80, "LaunchSize", applyLauncher, " px")
+	slider(g, "Transparência|Transparency", 0, 80, "LaunchAlpha", applyLauncher, "%")
+	section(sc, "Ícones das abas|Tab icons")
+	g = group(sc, "brand")
+	dropdown(g, "Pacote de ícones|Icon pack", {{"Default", "Padrão|Default"}, {"Geometric", "Geométrico|Geometric"}, {"Cosmic", "Cósmico|Cosmic"}, {"Dots", "Pontos|Dots"}, {"Emoji", "Emoji"}}, "IconPack", applyIcons)
+	input(g, "Trocar o ícone de uma aba (id=ícone)|Change one tab icon (id=icon)", "home=☾", function(t)
+		local id, ic = t:match("^%s*(%w+)%s*=%s*(.+)$")
+		if id and pages[id] then S.TabIcons[id] = ic:sub(1, 6); applyIcons(); toast("Ícones|Icons", id .. " ✔", 2)
+		else toast("Ícones|Icons", "Use: id=ícone (ex: home=☾)|Use: id=icon (e.g. home=☾)", 3) end
+	end)
+	button(g, "Restaurar ícones das abas|Reset tab icons", function() S.TabIcons = {}; S.IconPack = "Default"; syncAll(); applyIcons() end)
+	para(g, "ids: about home auto fruits tp esp char inv wh profile look cfg codes grind gallery brand fx sounds systems")
+end)
+
+------------------------------------------------------------------
+-- 5) TAG VISUAL + PERFIL (cartão novo, status, efeitos de nome, formas, slots)
+------------------------------------------------------------------
+U.run(function()
+	local tags = {}
+	local TCOL = {Gold = {Color3.fromRGB(255, 196, 60), Color3.fromRGB(255, 140, 40)}, Rose = {Color3.fromRGB(255, 120, 170), Color3.fromRGB(255, 180, 210)},
+		Mint = {Color3.fromRGB(95, 208, 165), Color3.fromRGB(160, 240, 205)}, Sky = {Color3.fromRGB(90, 170, 230), Color3.fromRGB(150, 215, 255)},
+		Violet = {Color3.fromRGB(167, 139, 250), Color3.fromRGB(225, 165, 255)}, Fire = {Color3.fromRGB(255, 90, 60), Color3.fromRGB(255, 185, 50)}}
+	local function tagCols()
+		local m = S.TagColor
+		if m == "Theme" then return T.acc, T.acc2 end
+		if m == "Rainbow" then local h = (tick() * 0.15) % 1 return Color3.fromHSV(h, 0.65, 1), Color3.fromHSV((h + 0.12) % 1, 0.65, 1) end
+		if m == "Custom" then local c = Color3.fromRGB(S.TagR, S.TagG, S.TagB) return c, c:Lerp(white, 0.35) end
+		local p = TCOL[m] or TCOL.Gold
+		return p[1], p[2]
+	end
+	local function styleTag(o)
+		local c1, c2 = tagCols()
+		local s, h, g, st, l = S.TagStyle, o.holder, o.grad, o.st, o.label
+		l.Text = (S.TagIcon ~= "" and (S.TagIcon .. " ") or "") .. S.TagText
+		h.BackgroundColor3, h.BackgroundTransparency, g.Enabled, st.Enabled, st.Thickness = white, 1, false, false, 1.2
+		if s == "Pill" then h.BackgroundColor3, h.BackgroundTransparency, l.TextColor3 = c1, 0, T.dark
+		elseif s == "Outline" then st.Enabled, st.Color, st.Transparency, l.TextColor3 = true, c1, 0, c1
+		elseif s == "Glass" then h.BackgroundTransparency, st.Enabled, st.Color, st.Transparency, l.TextColor3 = 0.8, true, white, 0.55, white
+		elseif s == "Neon" then h.BackgroundColor3, h.BackgroundTransparency, st.Enabled, st.Color, st.Transparency, st.Thickness, l.TextColor3 = T.bg, 0.1, true, c1, 0, 1.8, c1
+		else h.BackgroundTransparency, g.Enabled, g.Color, l.TextColor3 = 0, true, ColorSequence.new(c1, c2), T.dark end
+	end
+	function U.makeTag(parent, h, z, noAnim)
+		z = z or 6
+		local holder = new("CanvasGroup", {AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, h), BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = z, Parent = parent},
+			{corner(h), new("UIPadding", {PaddingLeft = UDim.new(0, math.floor(h * 0.55)), PaddingRight = UDim.new(0, math.floor(h * 0.55))})})
+		local grad = new("UIGradient", {Enabled = false, Parent = holder})
+		local st = new("UIStroke", {Thickness = 1.2, Enabled = false, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = holder})
+		local label = new("TextLabel", {AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, h), BackgroundTransparency = 1, Text = "", TextSize = math.max(8, math.floor(h * 0.56)),
+			Font = fnt(true), TextColor3 = white, ZIndex = z + 1, Parent = holder})
+		fontObjs[label] = true
+		local shine = new("Frame", {Size = UDim2.new(0, math.max(10, math.floor(h * 0.9)), 1.7, 0), Position = UDim2.new(-0.4, 0, -0.35, 0), Rotation = 20, BackgroundColor3 = white,
+			BorderSizePixel = 0, Visible = false, ZIndex = z + 2, Parent = holder},
+			{new("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.5), NumberSequenceKeypoint.new(1, 1)})})})
+		local o = {holder = holder, grad = grad, st = st, label = label, shine = shine, noAnim = noAnim}
+		tags[#tags + 1] = o
+		styleTag(o)
+		return o
+	end
+	function U.refreshTags() for _, o in ipairs(tags) do pcall(styleTag, o) end end
+	repaints[#repaints + 1] = U.refreshTags
+	U.onFrame(function(dt, t)
+		for i = #tags, 1, -1 do
+			local o = tags[i]
+			if not o.holder.Parent then table.remove(tags, i)
+			elseif not o.noAnim and o.holder.Visible and o.holder:IsDescendantOf(gui) then
+				if S.TagColor == "Rainbow" then styleTag(o) end
+				local a = S.TagAnim
+				o.shine.Visible = (a == "Shine") and not S.ReducedMotion
+				if a == "Shine" then o.shine.Position = UDim2.new(-0.3 + (t * 0.5) % 3, 0, -0.35, 0) end
+				if a == "Pulse" and not S.ReducedMotion then
+					o.pulsed = true
+					if S.TagStyle == "Pill" or S.TagStyle == "Gradient" then o.holder.GroupTransparency = 0.05 + 0.25 * (0.5 + 0.5 * math.sin(t * 3))
+					else o.st.Transparency = 0.15 + 0.5 * (0.5 + 0.5 * math.sin(t * 3)) end
+				elseif o.pulsed then o.pulsed = false; o.holder.GroupTransparency = 0 end
+			end
+		end
+	end)
+
+	local psc = pages.profile and pages.profile.sc
+	if not psc then return end
+	for _, c in ipairs(psc:GetChildren()) do if c:IsA("Frame") and c.LayoutOrder == 1 then c.Visible = false end end
+	-- cartão de perfil novo
+	local pc = new("Frame", {Size = UDim2.new(1, 0, 0, 218), BackgroundColor3 = T.card, BorderSizePixel = 0, ClipsDescendants = true, LayoutOrder = 1, Parent = psc}, {corner(10)})
+	bind(pc, "BackgroundColor3", "card")
+	local pcs = stroke(pc, "line", 1)
+	local ban = new("Frame", {Size = UDim2.new(1, 0, 0, 80), BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 1, Parent = pc})
+	local bgr = new("UIGradient", {Rotation = 15, Parent = ban})
+	local banImg = new("ImageLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, ImageTransparency = 0.1, Visible = false, ZIndex = 2, Parent = ban})
+	U.constellation(ban, {{230, 18}, {276, 46}, {322, 24}, {368, 58}, {410, 30}}, {{1, 2}, {2, 3}, {3, 4}, {4, 5}}, 0.55, 2)
+	local fade = new("Frame", {Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30), BackgroundColor3 = T.card, BorderSizePixel = 0, ZIndex = 3, Parent = ban},
+		{new("UIGradient", {Rotation = 90, Transparency = NumberSequence.new(1, 0)})})
+	bind(fade, "BackgroundColor3", "card")
+	U.avatar(pc, 64, UDim2.fromOffset(16, 48), 6)
+	local pname = txt({Size = UDim2.new(1, -110, 0, 24), Position = UDim2.fromOffset(92, 84), Text = "", TextSize = 15, TextXAlignment = XL, TextTruncate = AT, ZIndex = 6, Parent = pc}, true)
+	local ptag = U.makeTag(pc, 18, 6)
+	ptag.holder.Position = UDim2.fromOffset(92, 110)
+	local ptitle = txt({Size = UDim2.new(1, -110, 0, 14), Position = UDim2.fromOffset(92, 132), Text = "", TextSize = 9, TextXAlignment = XL, TextTruncate = AT, ZIndex = 6, Parent = pc}, false, "acc")
+	local pstat = txt({Size = UDim2.new(1, -32, 0, 16), Position = UDim2.fromOffset(16, 154), Text = "", TextSize = 10, TextXAlignment = XL, TextTruncate = AT, ZIndex = 6, Parent = pc}, false)
+	local pbio = txt({Size = UDim2.new(1, -32, 0, 40), Position = UDim2.fromOffset(16, 172), Text = "", TextSize = 9, TextWrapped = true, TextXAlignment = XL, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 6, Parent = pc}, false, "sub")
+	local pst = txt({Size = UDim2.fromOffset(190, 32), Position = UDim2.new(1, -204, 0, 8), Text = "", TextSize = 10, TextXAlignment = XR, ZIndex = 6, Parent = ban}, true, false)
+	pst.TextColor3, pst.TextStrokeTransparency = white, 0.55
+	local function refreshCard()
+		pname.TextSize = S.ProfNameSize
+		pname.Text = U.dname() .. "  " .. S.ProfBadge
+		ptitle.Text = U.dtitle():upper()
+		ptag.holder.Visible = S.TagInCard
+		pstat.Text = (S.ProfMood ~= "" and (S.ProfMood .. "  ") or "") .. (S.ProfStatus ~= "" and S.ProfStatus or P("Sem status|No status"))
+		local bio = S.ProfBio ~= "" and S.ProfBio or P("Escreva uma bio no campo abaixo.|Write a bio in the field below.")
+		if S.ProfPron ~= "" then bio = bio .. "\n" .. S.ProfPron end
+		if S.ProfLink ~= "" then bio = bio .. "  •  " .. S.ProfLink end
+		pbio.Text = bio
+		local l, b, f = U.gv("Level"), U.gv("Beli"), U.gv("DevilFruit")
+		local ln1 = (S.ProfStats and l) and ("Lv " .. U.fmt(l) .. " • " .. U.fmt(b or 0) .. " Beli") or ""
+		local parts = {}
+		if S.ProfShowFruit then parts[#parts + 1] = S.ProfFruit ~= "" and S.ProfFruit or ((f and f ~= "") and tostring(f) or nil) end
+		if S.ProfShowDays then parts[#parts + 1] = lp.AccountAge .. P(" dias de conta| days old") end
+		pst.Text = ln1 .. "\n" .. table.concat(parts, " • ")
+		local a, c = U.bannerColors()
+		bgr.Color = ColorSequence.new(a, c)
+		local id = digits(S.ProfBannerId)
+		banImg.Visible = id ~= ""
+		if id ~= "" then banImg.Image = "rbxassetid://" .. id end
+		local st = S.ProfCardStyle
+		pc.BackgroundTransparency = (st == "Solid") and 0 or glassCard()
+		pcs.Color, pcs.Thickness = (st == "Neon") and T.acc or T.line, (st == "Neon") and 2 or 1
+	end
+	-- etiqueta no cartão lateral
+	ucard.ClipsDescendants = true
+	local stag = U.makeTag(ucard, 13, 6)
+	stag.holder.Position = UDim2.fromOffset(48, 26)
+	function U.sideTagLayout()
+		local on = S.TagInSide and not S.Compact
+		stag.holder.Visible = on
+		if on then utitle.Visible = false end
+	end
+	-- etiqueta sobre a sua cabeça (só você vê)
+	local ohGui
+	function U.applyOverhead()
+		if ohGui then pcall(function() ohGui:Destroy() end) ohGui = nil end
+		if not S.TagOverhead then return end
+		local head = lp.Character and lp.Character:FindFirstChild("Head")
+		if not head then return end
+		ohGui = new("BillboardGui", {Name = "CelestTag", Adornee = head, AlwaysOnTop = true, Size = UDim2.fromOffset(260, 60), StudsOffset = Vector3.new(0, 2.7, 0), Parent = gui})
+		local o = U.makeTag(ohGui, math.floor(24 * S.TagSize / 100), 6)
+		o.holder.AnchorPoint, o.holder.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	end
+	track(lp.CharacterAdded:Connect(function() task.wait(1); U.applyOverhead() end))
+	-- forma do avatar e espessura da moldura
+	local function shapeAll()
+		for _, a in ipairs(avatars) do
+			pcall(function()
+				local r = S.ProfShape == "Circle" and a.size or (S.ProfShape == "Rounded" and math.floor(a.size * 0.3) or 4)
+				a.img:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, r)
+				local gc = a.glow:FindFirstChildOfClass("UICorner")
+				if gc then gc.CornerRadius = UDim.new(0, r + 6) end
+				a.stroke.Thickness = S.ProfFrameThick
+			end)
+		end
+	end
+	U.profileHooks[#U.profileHooks + 1] = function() shapeAll(); refreshCard(); U.sideTagLayout() end
+	function U.profileChanged() U.refreshProfile(); U.refreshTags(); U.applyOverhead() end
+	hook3(function() U.profileChanged() end)
+	U.loop(2, function() if shown then refreshCard() end end)
+	-- efeitos no nome
+	local lastFx, lastSide
+	local function nameColor(fx, t)
+		if fx == "Rainbow" then return Color3.fromHSV((t * 0.2) % 1, 0.6, 1) end
+		if fx == "Gradient" then return T.acc:Lerp(T.acc2, 0.5 + 0.5 * math.sin(t * 2)) end
+		if fx == "Accent" then return T.acc end
+		if fx == "Pulse" then return T.text:Lerp(T.acc, 0.5 + 0.5 * math.sin(t * 3)) end
+	end
+	U.onFrame(function(dt, t)
+		if not shown then return end
+		local c = nameColor(S.ProfNameFx, t)
+		if c then pname.TextColor3 = c elseif lastFx ~= S.ProfNameFx then pname.TextColor3 = T.text end
+		lastFx = S.ProfNameFx
+		local c2 = nameColor(S.SideNameFx, t)
+		if c2 then uname.TextColor3 = c2 elseif lastSide ~= S.SideNameFx then uname.TextColor3 = T.text end
+		lastSide = S.SideNameFx
+	end)
+
+	-- controles (na aba Perfil)
+	local function chg() U.profileChanged() end
+	local TAGS = {"Celest User", "Fruit Hunter", "Moon Child", "Haki Master", "Sea Legend", "Night Owl", "Grinder", "Chill", "VIP", "Legend"}
+	section(psc, "Tag visual|Visual tag", "Aparece no seu cartão, na barra lateral e (opcional) sobre a sua cabeça. Só você vê.|Shows on your card, in the sidebar and (optionally) over your head. Only you see it.")
+	local g = group(psc, "profile")
+	input(g, "Texto da tag|Tag text", "Celest User", function(t) S.TagText = t:sub(1, 22); syncAll(); chg() end)
+	dropdown(g, "Tag pronta|Preset tag", TAGS, "TagText", chg)
+	dropdown(g, "Ícone da tag|Tag icon", {{"", "Nenhum|None"}, "✦", "☾", "★", "♛", "⚡", "❖", "✿", "☄", "⚔", "♥", "☀", "✪", "◆"}, "TagIcon", chg)
+	dropdown(g, "Estilo|Style", {{"Gradient", "Gradiente|Gradient"}, {"Pill", "Sólida|Solid"}, {"Outline", "Contorno|Outline"}, {"Glass", "Vidro|Glass"}, {"Neon", "Neon"}}, "TagStyle", chg)
+	dropdown(g, "Cor|Color", {{"Theme", "Tema|Theme"}, {"Rainbow", "Arco-íris|Rainbow"}, {"Gold", "Ouro|Gold"}, {"Rose", "Rosa|Rose"}, {"Mint", "Menta|Mint"}, {"Sky", "Céu|Sky"}, {"Violet", "Violeta|Violet"}, {"Fire", "Fogo|Fire"}, {"Custom", "Personalizada|Custom"}}, "TagColor", chg)
+	slider(g, "Vermelho (cor personalizada)|Red (custom color)", 0, 255, "TagR", chg)
+	slider(g, "Verde|Green", 0, 255, "TagG", chg)
+	slider(g, "Azul|Blue", 0, 255, "TagB", chg)
+	dropdown(g, "Animação|Animation", {{"Shine", "Brilho passando|Shine"}, {"Pulse", "Pulsar|Pulse"}, {"None", "Nenhuma|None"}}, "TagAnim")
+	toggle(g, "Mostrar no cartão|Show on the card", "TagInCard", chg)
+	toggle(g, "Mostrar na barra lateral|Show in the sidebar", "TagInSide", chg)
+	toggle(g, "Mostrar sobre a minha cabeça|Show over my head", "TagOverhead", chg, "Só você vê, é visual|Only you see it, visual only")
+	slider(g, "Tamanho sobre a cabeça|Over-head size", 60, 200, "TagSize", chg, "%")
+	section(psc, "Status e informações|Status and info")
+	g = group(psc, "profile")
+	dropdown(g, "Humor|Mood", {"✦", "☾", "★", "⚔", "♥", "☀", "✿", "⚡", "☄", "♪", "…"}, "ProfMood", chg)
+	input(g, "Frase de status|Status line", "ex: farmando Leopard|e.g. farming Leopard", function(t) S.ProfStatus = t:sub(1, 40); chg() end)
+	input(g, "Fruta favorita|Favorite fruit", "ex: Dragon|e.g. Dragon", function(t) S.ProfFruit = t:sub(1, 20); chg() end)
+	input(g, "Pronomes|Pronouns", "ex: ele/dele|e.g. he/him", function(t) S.ProfPron = t:sub(1, 20); chg() end)
+	input(g, "Seu link ou usuário|Your link or username", "ex: @voce|e.g. @you", function(t) S.ProfLink = t:sub(1, 28); chg() end)
+	toggle(g, "Mostrar fruta|Show fruit", "ProfShowFruit", chg)
+	toggle(g, "Mostrar dias de conta|Show account age", "ProfShowDays", chg)
+	section(psc, "Nome, avatar e cartão|Name, avatar and card")
+	g = group(psc, "profile")
+	local fxo = {{"None", "Nenhum|None"}, {"Accent", "Destaque|Accent"}, {"Gradient", "Gradiente|Gradient"}, {"Rainbow", "Arco-íris|Rainbow"}, {"Pulse", "Pulsar|Pulse"}}
+	dropdown(g, "Efeito no nome (cartão)|Name effect (card)", fxo, "ProfNameFx")
+	dropdown(g, "Efeito no nome (barra lateral)|Name effect (sidebar)", fxo, "SideNameFx")
+	slider(g, "Tamanho do nome|Name size", 11, 20, "ProfNameSize", chg)
+	dropdown(g, "Forma do avatar|Avatar shape", {{"Circle", "Círculo|Circle"}, {"Rounded", "Arredondado|Rounded"}, {"Square", "Quadrado|Square"}}, "ProfShape", chg)
+	slider(g, "Espessura da moldura|Frame thickness", 1, 5, "ProfFrameThick", chg, " px")
+	dropdown(g, "Estilo do cartão|Card style", {{"Glass", "Vidro|Glass"}, {"Solid", "Sólido|Solid"}, {"Neon", "Neon"}}, "ProfCardStyle", chg)
+	input(g, "Imagem do banner (ID, só números)|Banner image (ID, numbers only)", "123456789", function(t) S.ProfBannerId = t; chg() end)
+	button(g, "Remover imagem do banner|Remove banner image", function() S.ProfBannerId = ""; chg() end)
+	section(psc, "Perfis salvos e compartilhar|Saved profiles and sharing")
+	g = group(psc, "profile")
+	local PK_ = {"ProfName", "ProfTitle", "ProfBio", "ProfAvatar", "ProfAvatarId", "ProfFrame", "ProfBadge", "ProfBanner", "ProfStats", "ProfStatus", "ProfMood", "ProfFruit",
+		"ProfPron", "ProfLink", "ProfShape", "ProfNameFx", "ProfNameSize", "ProfBannerId", "ProfCardStyle", "ProfShowDays", "ProfShowFruit", "ProfFrameThick", "SideNameFx",
+		"TagText", "TagIcon", "TagStyle", "TagColor", "TagR", "TagG", "TagB", "TagAnim", "TagInCard", "TagInSide", "TagOverhead", "TagSize"}
+	local function snap() local t = {} for _, k in ipairs(PK_) do t[k] = S[k] end return t end
+	local function applyProf(d)
+		for _, k in ipairs(PK_) do if d[k] ~= nil and type(d[k]) == type(S[k]) then S[k] = d[k] end end
+		syncAll(); chg()
+	end
+	for n = 1, 3 do
+		button(g, "Salvar perfil no slot " .. n .. "|Save profile to slot " .. n, function() S.ProfSlots[tostring(n)] = snap(); toast("Perfil|Profile", "Slot " .. n .. " ✔", 2) end)
+		button(g, "Carregar slot " .. n .. "|Load slot " .. n, function()
+			local d = S.ProfSlots[tostring(n)]
+			if d then applyProf(d); toast("Perfil|Profile", "Slot " .. n, 2) else toast("Perfil|Profile", "Slot vazio.|Empty slot.", 2) end
+		end, true)
+	end
+	button(g, "Copiar perfil (texto)|Copy profile (text)", function() pcall(function() setclipboard(HS:JSONEncode(snap())) end) toast("Perfil|Profile", "Copiado!|Copied!", 2) end)
+	input(g, "Importar perfil|Import profile", "cole o texto e Enter|paste the text and Enter", function(t)
+		local ok, d = pcall(function() return HS:JSONDecode(t) end)
+		if ok and type(d) == "table" then applyProf(d); toast("Perfil|Profile", "Importado!|Imported!", 2) else toast("Perfil|Profile", "Texto inválido.|Invalid text.", 3) end
+	end)
+end)
+
+U.applyAll3()
+-- ===== FIM DA PARTE 3A · cole a 3B logo abaixo desta linha =====
+-- ===== CELEST HUB · PARTE 3B de 2 (cole logo ABAIXO da 3A, no MESMO script) =====
+if not (U and U.title3D and U.makeTag and U.hooks3 and GM and THEMES) then
+	warn("[Celest Hub] Cole a 3B DEPOIS da 3A, no mesmo script.")
+	return
+end
+
+U.defaults({
+	CodesRetryHrs = 0, CodesUrl = "", CodesFetch = false,
+	RaidOn = false, RaidChip = "Flame", RaidAutoStart = true, RaidBuyChip = true, RaidCount = 0,
+	MatOn = false, Material = "Mystic Droplet", MastOn = false, MastWeapon = "Blox Fruit", MastGoal = 300,
+	BuildOn = false, Build = "Melee", BuildPts = 3,
+	FavThemes = {}, ThemeAuto = false, DayTheme = "Dawn", NightTheme = "Celeste", GenHue = 230, GenSat = 60, GenMode = "Escuro", MixB = "", MixPct = 50,
+	AnimBorder = true, BorderSpeed = 80, BorderThick = 2, Shadow = true, ShadowSize = 18, ShineSweep = true, Trail = false, TrailSize = 8,
+	Particles = "Fireflies", BlurBg = false, BlurSz = 12, WinCorner = 10, IntroQuality = "High", IntroBars = true, IntroTips = true,
+	HudOn = false, HudScale = 100, HudAlpha = 35, DockOn = false, DockItems = {"AutoLevel", "Farm", "Fly"}, DockPick = "AutoLevel", DockVert = false, DockSize = 34,
+	StealthOn = false, StealthRange = 120, StealthAct = "Pause", BlackScreen = false, PanicKey = "End", PanicBtn = false, AutoSave = false, AutoSaveEvery = 120,
+	Check = {}, CheckReset = 6, CheckDay = "",
+})
+local function hook3b(f) U.hooks3[#U.hooks3 + 1] = f end
+
+------------------------------------------------------------------
+-- 1) GALERIA: temas, favoritos, tema do dia, gerador, misturador, fontes
+------------------------------------------------------------------
+U.run(function()
+	ORD.gallery = 10.2
+	local function genTheme()
+		local h, s = S.GenHue / 360, S.GenSat / 100
+		local h2 = (h + 0.12) % 1
+		local function hx(a, b, c) return "#" .. Color3.fromHSV(a, math.clamp(b, 0, 1), math.clamp(c, 0, 1)):ToHex() end
+		if S.GenMode == "Escuro" then
+			THEMES.Gerado = Th(hx(h, s * 0.6, 0.07), hx(h, s * 0.55, 0.10), hx(h, s * 0.5, 0.15), hx(h, s * 0.45, 0.26), hx(h, 0.05, 0.97), hx(h, s * 0.35, 0.72),
+				hx(h, s * 0.5, 0.34), hx(h, s * 0.6, 0.06), hx(h, s, 1), hx(h2, s * 0.8, 1))
+		else
+			THEMES.Gerado = Th(hx(h, s * 0.06, 0.98), hx(h, s * 0.12, 0.92), "#ffffff", hx(h, s * 0.2, 0.85), hx(h, 0.55, 0.18), hx(h, 0.25, 0.46),
+				hx(h, s * 0.2, 0.80), "#ffffff", hx(h, s, 0.88), hx(h2, s * 0.8, 0.90))
+		end
+	end
+	genTheme()
+	local sc = U.addPage("gallery", "Galeria|Gallery", "❖")
+	local cardStrokes, fstroke, favGrid = {}, {}, nil
+	local function mkGrid(cw, ch)
+		return new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = ord(sc), Parent = sc},
+			{new("UIGridLayout", {CellSize = UDim2.fromOffset(cw, ch), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder})})
+	end
+	local function rebuildFavs()
+		for _, c in ipairs(favGrid:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+		local names = {}
+		for n, v in pairs(S.FavThemes) do if v and THEMES[n] then names[#names + 1] = n end end
+		table.sort(names)
+		for _, n in ipairs(names) do
+			local th = THEMES[n]
+			local b = new("TextButton", {BackgroundColor3 = H(th.card), Text = "★ " .. n, TextSize = 11, TextColor3 = H(th.acc), Font = Enum.Font.GothamBold, AutoButtonColor = false, Parent = favGrid}, {corner(7)})
+			new("UIStroke", {Color = H(th.acc), Thickness = 1.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b})
+			b.MouseButton1Click:Connect(function() U.sfx("click"); S.UseCustom = false; setTheme(n) end)
+		end
+	end
+	local function themeCard(grid, name)
+		local th = THEMES[name]
+		local b = new("TextButton", {BackgroundColor3 = H(th.bg), Text = "", AutoButtonColor = false, Parent = grid}, {corner(7)})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 8), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = white, BorderSizePixel = 0, Parent = b}, {corner(4), new("UIGradient", {Color = ColorSequence.new(H(th.acc), H(th.acc2))})})
+		new("Frame", {Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 19), BackgroundColor3 = H(th.card), BorderSizePixel = 0, Parent = b}, {corner(3)})
+		new("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 27), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = H(th.text), Parent = b})
+		cardStrokes[name] = new("UIStroke", {Color = H(th.acc), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = (S.Theme == name), Parent = b})
+		local star = new("TextButton", {Size = UDim2.fromOffset(22, 22), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -1, 0, 24), BackgroundTransparency = 1,
+			Text = S.FavThemes[name] and "★" or "☆", TextSize = 14, TextColor3 = H(th.acc), Font = Enum.Font.GothamBold, AutoButtonColor = false, ZIndex = 3, Parent = b})
+		star.MouseButton1Click:Connect(function()
+			S.FavThemes[name] = (not S.FavThemes[name]) or nil
+			star.Text = S.FavThemes[name] and "★" or "☆"
+			rebuildFavs()
+		end)
+		b.MouseButton1Click:Connect(function() U.sfx("click"); S.UseCustom = false; setTheme(name) end)
+	end
+	section(sc, "Favoritos|Favorites", "Toque na ☆ de um tema para fixá-lo aqui.|Tap the ☆ on a theme to pin it here.")
+	favGrid = mkGrid(98, 30)
+	rebuildFavs()
+	section(sc, "Todos os temas|All themes")
+	local grid = mkGrid(98, 46)
+	for _, name in ipairs(THEME_ORDER) do themeCard(grid, name) end
+	section(sc, "Atalhos de tema|Theme shortcuts")
+	local g = group(sc, "gallery")
+	button(g, "Tema aleatório|Random theme", function()
+		local pool = {}
+		for _, n in ipairs(THEME_ORDER) do if n ~= S.Theme then pool[#pool + 1] = n end end
+		S.UseCustom = false
+		setTheme(pool[math.random(#pool)])
+	end, true)
+	button(g, "Tema do dia|Theme of the day", function()
+		S.UseCustom = false
+		local n = THEME_ORDER[(math.floor(os.time() / 86400) % #THEME_ORDER) + 1]
+		setTheme(n)
+		toast("Tema|Theme", safe(n), 2)
+	end)
+	local lastPeriod
+	local function applyPeriod(force)
+		if not S.ThemeAuto then return end
+		local hr = tonumber(os.date("%H")) or 12
+		local p = (hr >= 19 or hr < 7) and "n" or "d"
+		if p == lastPeriod and not force then return end
+		lastPeriod = p
+		local name = (p == "n") and S.NightTheme or S.DayTheme
+		if THEMES[name] then S.UseCustom = false; setTheme(name) end
+	end
+	toggle(g, "Trocar tema entre dia e noite|Switch theme between day and night", "ThemeAuto", function() applyPeriod(true) end, "Noite: 19h às 7h|Night: 7pm to 7am")
+	dropdown(g, "Tema do dia|Day theme", THEME_ORDER, "DayTheme", function() lastPeriod = nil; applyPeriod(true) end)
+	dropdown(g, "Tema da noite|Night theme", THEME_ORDER, "NightTheme", function() lastPeriod = nil; applyPeriod(true) end)
+	U.loop(30, function() applyPeriod(false) end)
+	section(sc, "Gerador de paleta|Palette generator", "Cria um tema inteiro a partir de uma cor base.|Builds a whole theme from a base color.")
+	g = group(sc, "gallery")
+	local pr = mkRow(g, 28, "preview", true)
+	local pbar = new("Frame", {Size = UDim2.new(1, -24, 0, 12), Position = UDim2.fromOffset(12, 8), BackgroundColor3 = white, BorderSizePixel = 0, Parent = pr}, {corner(6)})
+	local pgr = new("UIGradient", {Parent = pbar})
+	local function prev() pgr.Color = ColorSequence.new(H(THEMES.Gerado.acc), H(THEMES.Gerado.acc2)) end
+	prev()
+	slider(g, "Matiz (cor base)|Hue (base color)", 0, 360, "GenHue", function() genTheme(); prev() end, "°")
+	slider(g, "Saturação|Saturation", 10, 100, "GenSat", function() genTheme(); prev() end, "%")
+	dropdown(g, "Modo|Mode", {{"Escuro", "Escuro|Dark"}, {"Claro", "Claro|Light"}}, "GenMode", function() genTheme(); prev() end)
+	button(g, "Gerar e aplicar|Generate and apply", function() genTheme(); prev(); S.UseCustom = false; setTheme("Gerado") end, true)
+	button(g, "Paleta aleatória|Random palette", function()
+		S.GenHue, S.GenSat = math.random(0, 360), math.random(45, 95)
+		syncAll(); genTheme(); prev(); S.UseCustom = false; setTheme("Gerado")
+	end)
+	section(sc, "Misturador de temas|Theme mixer", "Mistura o tema atual com outro.|Blends the current theme with another.")
+	g = group(sc, "gallery")
+	input(g, "Misturar com (nome do tema)|Mix with (theme name)", "ex: Neon|e.g. Neon", function(t) S.MixB = t; toast("Tema|Theme", safe(t), 1.5) end)
+	info(g, "Segundo tema|Second theme", function() return S.MixB ~= "" and S.MixB or "—" end)
+	slider(g, "Quantidade do segundo|Amount of the second", 0, 100, "MixPct", nil, "%")
+	button(g, "Misturar e aplicar|Mix and apply", function()
+		local q, bn = S.MixB:lower():gsub("%s", ""), nil
+		for n in pairs(THEMES) do if n:lower() == q then bn = n end end
+		if not bn then toast("Tema|Theme", "Tema não encontrado.|Theme not found.", 2.5) return end
+		local a, b, p, out = THEMES[S.Theme] or THEMES.Celeste, THEMES[bn], S.MixPct / 100, {}
+		for k, v in pairs(a) do out[k] = "#" .. H(v):Lerp(H(b[k]), p):ToHex() end
+		THEMES.Misturado = out
+		S.UseCustom = false
+		setTheme("Misturado")
+	end, true)
+	section(sc, "Fontes|Fonts")
+	local fg = mkGrid(98, 34)
+	for _, key in ipairs(FONT_LIST) do
+		local b = new("TextButton", {Text = "Aa  " .. key, TextSize = 12, Font = FONTS[key][1], TextTruncate = AT, AutoButtonColor = false, Parent = fg}, {corner(7)})
+		bind(b, "BackgroundColor3", "card"); bind(b, "TextColor3", "text")
+		fstroke[key] = new("UIStroke", {Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Enabled = (S.Font == key), Parent = b})
+		bind(fstroke[key], "Color", "acc")
+		b.MouseButton1Click:Connect(function() U.sfx("click"); S.Font = key; applyFont(); syncAll() end)
+	end
+	g = group(sc, "gallery")
+	info(g, "Temas disponíveis|Available themes", function() return tostring(#THEME_ORDER) end)
+	info(g, "Fontes disponíveis|Available fonts", function() return tostring(#FONT_LIST) end)
+	U.loop(0.6, function()
+		for n, s in pairs(cardStrokes) do s.Enabled = (S.Theme == n) end
+		for k, s in pairs(fstroke) do s.Enabled = (S.Font == k) end
+	end)
+end)
+
+------------------------------------------------------------------
+-- 2) CÓDIGOS: resgate automático
+------------------------------------------------------------------
+U.run(function()
+	ORD.codes = 3.2
+	local CF = "CelestHub_codes.json"
+	local st = {done = {}, bad = {}, raw = {}}
+	pcall(function()
+		if isfile and isfile(CF) then
+			local d = HS:JSONDecode(readfile(CF))
+			if type(d) == "table" then st.done, st.bad, st.raw = d.done or {}, d.bad or {}, d.raw or {} end
+		end
+	end)
+	local function save() pcall(function() writefile(CF, HS:JSONEncode(st)) end) end
+	local function cnt(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+	GM.codesBusy, GM.codeProgress = false, ""
+	local function classify(res)
+		local s = tostring(res or ""):lower()
+		if s == "" or s == "nil" then return "none" end
+		if s:find("already") or s:find("used") then return "used" end
+		if s:find("invalid") or s:find("expired") or s:find("not found") or s:find("wrong") or s:find("doesn") then return "bad" end
+		if s:find("wait") or s:find("cooldown") or s:find("too fast") then return "retry" end
+		if s:find("success") or s:find("reward") or s:find("redeem") or s:find("congrat") then return "ok" end
+		return "unknown"
+	end
+	function GM.redeemOne(code)
+		code = tostring(code):gsub("%s", "")
+		if code == "" or st.done[code] or st.bad[code] then return "skip" end
+		local rem = RepS:FindFirstChild("Remotes")
+		local rd = rem and rem:FindFirstChild("Redeem")
+		if not rd then GM.logCode(code .. " → remote?") return "none" end
+		local ok, res = pcall(function() return rd:InvokeServer(code) end)
+		local kind = ok and classify(res) or "none"
+		st.raw[code] = string.sub(ok and tostring(res) or "erro", 1, 40)
+		if kind == "ok" or kind == "used" or kind == "unknown" then st.done[code] = kind elseif kind == "bad" then st.bad[code] = true end
+		save()
+		GM.logCode(code .. " → " .. st.raw[code])
+		if GM.refreshCodes then GM.refreshCodes() end
+		return kind
+	end
+	function GM.redeemAll()
+		if GM.codesBusy then return end
+		GM.codesBusy = true
+		task.spawn(function()
+			local todo = {}
+			for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then todo[#todo + 1] = c end end
+			if #todo == 0 then toast("Códigos|Codes", "Nada novo para resgatar.|Nothing new to redeem.", 3); GM.codesBusy = false return end
+			toast("Códigos|Codes", "Resgatando " .. #todo .. "...|Redeeming " .. #todo .. "...", 2.5)
+			local n, silent = {ok = 0, used = 0, bad = 0}, 0
+			for i, c in ipairs(todo) do
+				if not alive then break end
+				GM.codeProgress = i .. "/" .. #todo
+				local k = GM.redeemOne(c)
+				if k == "ok" or k == "unknown" then n.ok = n.ok + 1 elseif k == "used" then n.used = n.used + 1 elseif k == "bad" then n.bad = n.bad + 1 end
+				if k == "none" then
+					silent = silent + 1
+					if silent >= 3 then toast("Códigos|Codes", "O jogo não respondeu. Tente mais tarde.|The game did not answer. Try again later.", 4) break end
+				else silent = 0 end
+				task.wait(1.6)
+			end
+			GM.codeProgress = ""
+			toast("Códigos|Codes", "✔ " .. n.ok .. "  •  " .. P("já usados|already used") .. " " .. n.used .. "  •  ✘ " .. n.bad, 5)
+			GM.webhook("🎁 " .. P("Códigos|Codes"), "✔ " .. n.ok .. " / " .. P("já usados|already used") .. " " .. n.used .. " / ✘ " .. n.bad, 5763719)
+			if GM.refreshCodes then GM.refreshCodes() end
+			GM.codesBusy = false
+		end)
+	end
+	function GM.addCode(c)
+		c = tostring(c):gsub("%s", "")
+		if c == "" then return end
+		local have = false
+		for _, x in ipairs(GM.Codes) do if x == c then have = true end end
+		if not have then GM.Codes[#GM.Codes + 1] = c end
+		task.spawn(function() GM.redeemOne(c) end)
+		if GM.refreshCodes then GM.refreshCodes() end
+	end
+	function GM.fetchCodes()
+		if S.CodesUrl == "" then toast("Códigos|Codes", "Defina a URL da lista primeiro.|Set the list URL first.", 3) return 0 end
+		local ok, body = pcall(function() return game:HttpGet(S.CodesUrl) end)
+		if not ok or type(body) ~= "string" then toast("Códigos|Codes", "Não consegui baixar a lista.|Could not download the list.", 3) return 0 end
+		if #body > 8000 then toast("Códigos|Codes", "Isso não parece uma lista de códigos.|That does not look like a code list.", 4) return 0 end
+		local have, added = {}, 0
+		for _, c in ipairs(GM.Codes) do have[c] = true end
+		for tok in body:gmatch("[%w_%-]+") do
+			if #tok >= 4 and #tok <= 40 and not have[tok] and added < 60 then have[tok] = true; GM.Codes[#GM.Codes + 1] = tok; added = added + 1 end
+		end
+		toast("Códigos|Codes", "+" .. added .. " " .. P("novos|new"), 3)
+		if GM.refreshCodes then GM.refreshCodes() end
+		return added
+	end
+	if S.AutoCodes then task.delay(8, function() if S.CodesFetch then GM.fetchCodes() end GM.redeemAll() end) end
+	local lastRun = tick()
+	U.loop(30, function()
+		if S.CodesRetryHrs > 0 and tick() - lastRun >= S.CodesRetryHrs * 3600 then
+			lastRun = tick()
+			if S.CodesFetch then GM.fetchCodes() end
+			GM.redeemAll()
+		end
+	end)
+	local sc = U.addPage("codes", "Códigos|Codes", "★")
+	section(sc, "Resgate automático|Auto redeem", "Resgata os códigos sozinho e lembra quais já foram usados.|Redeems codes by itself and remembers which were already used.")
+	local g = group(sc, "codes")
+	toggle(g, "Resgatar ao iniciar|Redeem on start", "AutoCodes", nil, "Roda logo depois de abrir o hub|Runs right after the hub opens")
+	slider(g, "Repetir a cada (0 = não)|Repeat every (0 = off)", 0, 24, "CodesRetryHrs", nil, " h")
+	button(g, "Resgatar agora|Redeem now", function() GM.redeemAll() end, true)
+	button(g, "Reavaliar os inválidos|Re-check invalid ones", function() st.bad = {}; save(); if GM.refreshCodes then GM.refreshCodes() end end)
+	info(g, "Progresso|Progress", function() return GM.codesBusy and ((GM.codeProgress ~= "" and GM.codeProgress) or "…") or "—" end)
+	info(g, "Resgatados|Redeemed", function() return tostring(cnt(st.done)) end)
+	info(g, "Inválidos ou expirados|Invalid or expired", function() return tostring(cnt(st.bad)) end)
+	info(g, "Pendentes|Pending", function()
+		local n = 0
+		for _, c in ipairs(GM.Codes) do if not st.done[c] and not st.bad[c] then n = n + 1 end end
+		return tostring(n)
+	end)
+	section(sc, "Lista online|Online list", "Link de um texto simples com um código por linha. Eu não incluo nenhum link: use um de sua confiança.|Link to a plain text with one code per line. I include no link: use one you trust.")
+	g = group(sc, "codes")
+	input(g, "URL da lista|List URL", "https://...", function(u) S.CodesUrl = u; toast("Códigos|Codes", "URL salva.|URL saved.", 2) end)
+	toggle(g, "Buscar a lista ao iniciar|Fetch the list on start", "CodesFetch")
+	button(g, "Buscar agora|Fetch now", function() GM.fetchCodes() end)
+	section(sc, "Adicionar|Add")
+	g = group(sc, "codes")
+	input(g, "Novo código|New code", "ABC123", function(c) GM.addCode(c) end)
+	section(sc, "Seus códigos|Your codes")
+	local listG = group(sc, "codes")
+	function GM.refreshCodes()
+		clearGroup(listG)
+		for i, c in ipairs(GM.Codes) do
+			if i > 80 then break end
+			local acts
+			if st.done[c] then acts = {}
+			elseif st.bad[c] then acts = {{t = "Reativar|Retry", w = 64, cb = function() st.bad[c] = nil; save(); GM.refreshCodes() end}}
+			else acts = {{t = "Resgatar|Redeem", primary = true, w = 66, cb = function() GM.redeemOne(c) end}} end
+			rowItem(listG, (st.done[c] and "✔ " or (st.bad[c] and "✘ " or "… ")) .. c .. (st.raw[c] and ("  •  " .. safe(st.raw[c])) or ""), acts)
+		end
+	end
+	GM.refreshCodes()
+end)
+
+------------------------------------------------------------------
+-- 3) GRIND: Auto Raid, materiais, maestria, build de status
+------------------------------------------------------------------
+U.run(function()
+	ORD.grind = 3.5
+	local oa = GM.anyAuto
+	GM.anyAuto = function() return oa() or S.RaidOn or S.MatOn or S.MastOn end
+	local os0 = U.statusFn
+	U.statusFn = function()
+		local s = os0()
+		if s then return s end
+		if S.RaidOn then return "Raid" elseif S.MatOn then return P("Materiais|Materials") elseif S.MastOn then return P("Maestria|Mastery") end
+	end
+	local CHIPS = {"Flame", "Ice", "Quake", "Light", "Dark", "String", "Rumble", "Magma", "Human: Buddha", "Sand", "Bird: Phoenix", "Dough"}
+	local R = {inRaid = false, last = 0, lastStart = 0, starting = false}
+	local function raidDetector()
+		local det
+		pcall(function()
+			local s = GM.sea()
+			if s == 2 then det = workspace.Map.CircleIsland.RaidSummon.Button.Main.ClickDetector
+			elseif s == 3 then det = workspace.Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector end
+		end)
+		if det then return det end
+		for _, n in ipairs({"RaidSummon2", "RaidSummon"}) do
+			local m = workspace:FindFirstChild(n, true)
+			local d = m and m:FindFirstChildWhichIsA("ClickDetector", true)
+			if d then return d end
+		end
+	end
+	function GM.goRaidButton()
+		local det = raidDetector()
+		local part = det and det.Parent
+		if part and part:IsA("BasePart") then
+			GM.manual = true
+			GM.goTo(CFrame.new(part.Position + Vector3.new(0, 6, 0)))
+			GM.manual = false
+			return true
+		end
+		return false
+	end
+	function GM.startRaid()
+		if GM.sea() == 1 then toast("Raid", "A Raid existe só no 2º e no 3º mar.|Raids exist only in Sea 2 and Sea 3.", 4) return end
+		if S.RaidBuyChip then GM.invoke("RaidsNpc", "Select", S.RaidChip) end
+		task.wait(0.8)
+		local det = raidDetector()
+		if det and det.Parent then
+			local part, r = det.Parent, GM.root()
+			if r and part:IsA("BasePart") and (part.Position - r.Position).Magnitude > 45 then
+				GM.manual = true
+				GM.goTo(CFrame.new(part.Position + Vector3.new(0, 6, 0)))
+				GM.manual = false
+			end
+			if fireclickdetector then pcall(fireclickdetector, det); toast("Raid", safe(S.RaidChip) .. " ✔", 3) return end
+		end
+		toast("Raid", "Não achei o botão da Raid. Vá até a ilha.|Could not find the Raid button. Go to the island.", 4)
+	end
+	U.loop(0.15, function()
+		if not S.RaidOn then return end
+		local vis = false
+		pcall(function() vis = lp.PlayerGui.Main.Timer.Visible end)
+		if vis then
+			R.inRaid, R.last = true, tick()
+			if S.AutoEquip then GM.equip() end
+			local t = GM.nearest()
+			if t then GM.hoverTo(t.Position); GM.bring(t)
+			else
+				local best
+				pcall(function()
+					for _, c in ipairs(workspace._WorldOrigin.Locations:GetChildren()) do
+						local n = c.Name:match("^Island (%d+)")
+						if n and (not best or tonumber(n) > best.n) then best = {n = tonumber(n), c = c} end
+					end
+				end)
+				if best then GM.goTo(best.c:GetPivot() + Vector3.new(0, S.Height + 20, 0)) end
+			end
+		else
+			if R.inRaid and tick() - R.last > 3 then
+				R.inRaid = false
+				S.RaidCount = (S.RaidCount or 0) + 1
+				toast("Raid", P("Raid concluída! Total: |Raid done! Total: ") .. S.RaidCount, 4)
+				GM.webhook("🌀 Raid", P("Raid concluída. Total: |Raid done. Total: ") .. S.RaidCount, 5763719)
+			end
+			if S.RaidAutoStart and not R.starting and not R.inRaid and tick() - R.lastStart > 14 then
+				R.starting, R.lastStart = true, tick()
+				task.spawn(function() pcall(GM.startRaid); R.starting = false end)
+			end
+		end
+	end)
+	local MATS = {
+		["Mystic Droplet"] = {"Water Fighter"}, ["Fish Tail"] = {"Fishman Warrior", "Fishman Commando"}, ["Magma Ore"] = {"Military Soldier", "Military Spy"},
+		["Scrap Metal"] = {"Brute"}, ["Leather"] = {"Pirate", "Brute"}, ["Angel Wings"] = {"God's Guard", "Shanda"}, ["Vampire Fang"] = {"Vampire"},
+		["Gunpowder"] = {"Pistol Billionaire"}, ["Mini Tusk"] = {"Mythological Pirate"}, ["Conjured Cocoa"] = {"Chocolate Bar Battler", "Cocoa Warrior"},
+		["Dragon Scale"] = {"Dragon Crew Warrior", "Dragon Crew Archer"}, ["Demonic Wisp"] = {"Demonic Soul"},
+		["Bones"] = {"Reborn Skeleton", "Living Zombie", "Demonic Soul", "Posessed Mummy"}, ["Ectoplasm"] = {"Ship Deckhand", "Ship Engineer", "Ship Steward", "Ship Officer"},
+	}
+	local MATNAMES = {}
+	for n in pairs(MATS) do MATNAMES[#MATNAMES + 1] = n end
+	table.sort(MATNAMES)
+	local function mobPos(name) for _, e in ipairs(GM.seas[GM.sea()]) do if e.mob == name then return e.m end end end
+	local matMsg = false
+	U.loop(0.05, function()
+		if not S.MatOn or S.AutoLevel then return end
+		local names, r = MATS[S.Material], GM.root()
+		if not names or not r then return end
+		if S.AutoEquip then GM.equip() end
+		local best, bd
+		for _, n in ipairs(names) do
+			local t = GM.nearest(n)
+			if t then
+				local d = (t.Position - r.Position).Magnitude
+				if not bd or d < bd then best, bd = t, d end
+			end
+		end
+		if best then matMsg = false; GM.hoverTo(best.Position); GM.bring(best)
+		else
+			for _, n in ipairs(names) do
+				local p = mobPos(n)
+				if p then GM.goTo(CFrame.new(p + Vector3.new(0, S.Height, 0))) return end
+			end
+			if not matMsg then matMsg = true; toast("Materiais|Materials", "Esses mobs não existem neste mar.|Those mobs are not in this sea.", 4) end
+		end
+	end)
+	local function equipType(tp)
+		local c = lp.Character
+		if not c then return nil end
+		local cur = c:FindFirstChildOfClass("Tool")
+		if cur and cur.ToolTip == tp then return cur end
+		local bp = lp:FindFirstChild("Backpack")
+		if bp then
+			for _, t in ipairs(bp:GetChildren()) do
+				if t:IsA("Tool") and t.ToolTip == tp then local h = GM.hum() if h then h:EquipTool(t) end return t end
+			end
+		end
+	end
+	U.loop(0.05, function()
+		if not S.MastOn or S.AutoLevel or not GM.root() then return end
+		local tool = equipType(S.MastWeapon)
+		local lv = tool and tool:FindFirstChild("Level")
+		if lv and lv.Value >= S.MastGoal then
+			S.MastOn = false; syncAll()
+			toast("Maestria|Mastery", P("Meta atingida: |Goal reached: ") .. S.MastGoal, 5)
+			return
+		end
+		local t = GM.nearest()
+		if t then GM.hoverTo(t.Position); GM.bring(t) end
+	end)
+	task.spawn(function()
+		while alive do
+			task.wait(math.max(S.ClickDelay, 20) / 1000)
+			if (S.RaidOn or S.MatOn or S.MastOn) and not GM.safeUp then pcall(function() VU:CaptureController(); VU:ClickButton1(Vector2.new(900, 500)) end) end
+		end
+	end)
+	local BUILDS = {Melee = {"Melee", "Defense"}, Fruit = {"Demon Fruit", "Defense"}, Sword = {"Sword", "Defense"}, Gun = {"Gun", "Defense"}, Hybrid = {"Melee", "Demon Fruit"}, Tank = {"Defense", "Melee"}}
+	U.loop(1.2, function()
+		if not S.BuildOn then return end
+		local b = BUILDS[S.Build]
+		if not b then return end
+		GM.invoke("AddPoint", b[1], S.BuildPts)
+		GM.invoke("AddPoint", b[2], math.max(1, math.floor(S.BuildPts / 2)))
+	end)
+	local sc = U.addPage("grind", "Grind", "✹")
+	section(sc, "Raid", "Escolhe o chip, inicia a raid e mata os mobs sozinho. Funciona no 2º e 3º mar.|Picks the chip, starts the raid and kills mobs. Works in Sea 2 and 3.")
+	local g = group(sc, "grind")
+	dropdown(g, "Chip", CHIPS, "RaidChip")
+	toggle(g, "Auto Raid", "RaidOn", nil, "Inicia, entra e mata os mobs da raid|Starts, enters and kills raid mobs")
+	toggle(g, "Iniciar automaticamente|Auto-start", "RaidAutoStart")
+	toggle(g, "Selecionar o chip antes de iniciar|Select the chip before starting", "RaidBuyChip")
+	button(g, "Iniciar a Raid agora|Start the Raid now", function() GM.startRaid() end, true)
+	button(g, "Ir até o botão da Raid|Go to the Raid button", function() if not GM.goRaidButton() then toast("Raid", "Botão não encontrado neste mar.|Button not found in this sea.", 3) end end)
+	info(g, "Estado|Status", function() return R.inRaid and P("Em raid|In raid") or "—" end)
+	info(g, "Raids concluídas|Raids completed", function() return tostring(S.RaidCount) end)
+	section(sc, "Farm de materiais|Material farm", "Caça os mobs que dropam o material escolhido.|Hunts the mobs that drop the chosen material.")
+	g = group(sc, "grind")
+	dropdown(g, "Material", MATNAMES, "Material")
+	toggle(g, "Farm de material|Material farm", "MatOn")
+	info(g, "Mobs alvo|Target mobs", function() local m = MATS[S.Material] return m and table.concat(m, ", ") or "—" end)
+	section(sc, "Maestria|Mastery", "Farma com a arma escolhida até a maestria desejada.|Farms with the chosen weapon until the mastery goal.")
+	g = group(sc, "grind")
+	dropdown(g, "Tipo de arma|Weapon type", {"Blox Fruit", "Sword", "Melee", "Gun"}, "MastWeapon")
+	slider(g, "Maestria alvo|Mastery goal", 50, 600, "MastGoal")
+	toggle(g, "Farm de maestria|Mastery farm", "MastOn")
+	section(sc, "Build de status|Stat build")
+	g = group(sc, "grind")
+	dropdown(g, "Build", {"Melee", "Fruit", "Sword", "Gun", "Hybrid", "Tank"}, "Build")
+	slider(g, "Pontos por vez|Points per tick", 1, 10, "BuildPts")
+	toggle(g, "Distribuir pontos automaticamente|Auto-distribute points", "BuildOn")
+end)
+
+------------------------------------------------------------------
+-- 4) INTRO v2: cinematográfica (Galáxia, Eclipse, Aurora, Minimal)
+------------------------------------------------------------------
+U.run(function()
+	local TIPS = {"Toque no ✦ para esconder ou mostrar o painel.|Tap ✦ to hide or show the panel.", "Favorite temas na Galeria.|Favorite themes in the Gallery.",
+		"Ative o Modo furtivo para pausar o farm quando alguém chegar perto.|Turn on Stealth mode to pause farming when someone gets close.",
+		"O Auto Raid funciona no 2º e 3º mar.|Auto Raid works in Sea 2 and 3.", "Troque o ícone e a tag em Marca e Perfil.|Change the icon and tag in Brand and Profile."}
+	local function typed(s, n)
+		local len = utf8.len(s)
+		if not len or n >= len then return s end
+		local o = utf8.offset(s, n + 1)
+		return o and s:sub(1, o - 1) or s
+	end
+	function U.intro(onDone)
+		if U.introActive then return end
+		U.introActive = true
+		local skip, finished = false, false
+		local style, dur, q = S.IntroStyle, math.max(S.IntroTime, 3), S.IntroQuality
+		local vp = cam.ViewportSize
+		local A, B = T.acc, T.acc2
+		local layer = new("CanvasGroup", {Name = "CelestIntro", Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = white,
+			GroupTransparency = 1, ZIndex = 200, Active = true, Parent = gui})
+		new("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(2, 3, 9), A:Lerp(Color3.new(0, 0, 0), 0.88)), Parent = layer})
+		local lscale = new("UIScale", {Parent = layer})
+		tw(layer, 0.5, {GroupTransparency = 0}, Enum.EasingStyle.Quad)
+		if U.play then U.play("intro") end
+		local barT = new("Frame", {Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 240, Parent = layer})
+		local barB = new("Frame", {AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 240, Parent = layer})
+		local bh = math.floor(vp.Y * 0.1)
+		if S.IntroBars then tw(barT, 0.9, {Size = UDim2.new(1, 0, 0, bh)}); tw(barB, 0.9, {Size = UDim2.new(1, 0, 0, bh)}) end
+		local cy = 0.36
+		local stars = {}
+		if style ~= "Minimal" then
+			local n = (q == "High" and 130) or (q == "Medium" and 70) or 28
+			for i = 1, n do
+				local f = new("Frame", {Size = UDim2.fromOffset(2, 2), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, BackgroundColor3 = (i % 3 == 0) and A or ((i % 3 == 1) and B or white), ZIndex = 201, Parent = layer}, {corner(2)})
+				stars[i] = {f = f, a = math.random() * 6.283, d = math.random() * 0.5, s = 0.1 + math.random() * 0.3}
+			end
+		end
+		local rays
+		if q ~= "Low" and (style == "Galaxy" or style == "Aurora") then
+			rays = new("Frame", {Size = UDim2.fromOffset(10, 10), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, cy), BackgroundTransparency = 1, ZIndex = 201, Parent = layer})
+			for i = 1, 8 do
+				local r = new("Frame", {Size = UDim2.fromOffset(8, vp.Y * 1.1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(5, 5), Rotation = i * 22.5,
+					BackgroundColor3 = (i % 2 == 0) and A or B, BorderSizePixel = 0, ZIndex = 201, Parent = rays})
+				new("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.9), NumberSequenceKeypoint.new(1, 1)}), Parent = r})
+			end
+		end
+		local bands = {}
+		if style == "Aurora" then
+			for i = 1, 3 do
+				local b = new("Frame", {Size = UDim2.new(1.4, 0, 0, vp.Y * 0.28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.25 + i * 0.12), Rotation = -8 + i * 6,
+					BackgroundColor3 = (i == 2) and B or A, BorderSizePixel = 0, ZIndex = 201, Parent = layer})
+				new("UIGradient", {Rotation = 90, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.78), NumberSequenceKeypoint.new(1, 1)}), Parent = b})
+				bands[i] = b
+			end
+		end
+		if style == "Eclipse" then
+			local mr = 50
+			local moonF = new("Frame", {Size = UDim2.fromOffset(mr * 2, mr * 2), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, cy), BackgroundColor3 = Color3.fromRGB(236, 238, 255), BackgroundTransparency = 1, ZIndex = 204, Parent = layer}, {corner(mr * 2)})
+			local corona = new("Frame", {Size = UDim2.fromOffset(mr * 2 + 14, mr * 2 + 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, cy), BackgroundTransparency = 1, ZIndex = 203, Parent = layer}, {corner(300)})
+			local cs = new("UIStroke", {Thickness = 0, Color = A, Transparency = 0.2, Parent = corona})
+			local shade2 = new("Frame", {Size = UDim2.fromOffset(mr * 2, mr * 2), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -mr * 3, cy, 0), BackgroundColor3 = Color3.fromRGB(4, 5, 12), ZIndex = 206, Parent = layer}, {corner(mr * 2)})
+			tw(moonF, 0.8, {BackgroundTransparency = 0})
+			task.delay(0.8, function() if not finished then tw(shade2, 1.3, {Position = UDim2.new(0.5, 0, cy, 0)}, Enum.EasingStyle.Quad) end end)
+			task.delay(2.0, function() if not finished then tw(cs, 0.6, {Thickness = 7}, Enum.EasingStyle.Back); tw(corona, 0.9, {Size = UDim2.fromOffset(mr * 2 + 60, mr * 2 + 60)}) end end)
+			task.delay(2.9, function() if not finished then tw(shade2, 1.1, {Position = UDim2.new(0.5, mr * 3, cy, 0)}, Enum.EasingStyle.Quad); tw(cs, 1, {Transparency = 1}) end end)
+		else
+			local glyph = U.GLYPH and U.GLYPH[S.LaunchIcon]
+			local icon
+			if glyph then
+				icon = new("TextLabel", {Size = UDim2.fromOffset(90, 90), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, cy), BackgroundTransparency = 1, Text = glyph, TextSize = 72, Font = Enum.Font.GothamBold, TextColor3 = A, ZIndex = 205, Parent = layer})
+			else
+				icon = U.starIcon(layer, 84, 205)
+				icon.AnchorPoint, icon.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, cy)
+			end
+			local isc = new("UIScale", {Scale = 0, Parent = icon})
+			task.delay(0.5, function() if not finished then tw(isc, 0.9, {Scale = 1}, Enum.EasingStyle.Back) end end)
+			task.spawn(function()
+				task.wait(0.9)
+				while alive and not finished do
+					local ring = new("Frame", {Size = UDim2.fromOffset(84, 84), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, cy), BackgroundTransparency = 1, ZIndex = 203, Parent = layer}, {corner(300)})
+					local rs = new("UIStroke", {Thickness = 2.5, Color = A, Parent = ring})
+					tw(ring, 1.6, {Size = UDim2.fromOffset(380, 380)}, Enum.EasingStyle.Quad); tw(rs, 1.6, {Transparency = 1}, Enum.EasingStyle.Quad)
+					task.delay(1.7, function() pcall(function() ring:Destroy() end) end)
+					task.wait(0.85)
+				end
+			end)
+		end
+		if style == "Galaxy" then
+			local pts = {{20, 150}, {80, 84}, {146, 118}, {212, 50}, {282, 96}, {350, 40}, {372, 140}}
+			local links = {{1, 2}, {2, 3}, {3, 4}, {4, 5}, {5, 6}, {5, 7}}
+			local box = new("Frame", {Size = UDim2.fromOffset(380, 200), Position = UDim2.fromOffset(vp.X / 2 - 190, vp.Y * cy - 120), BackgroundTransparency = 1, ZIndex = 202, Parent = layer})
+			for i, l in ipairs(links) do
+				local a, b = pts[l[1]], pts[l[2]]
+				local dx, dy = b[1] - a[1], b[2] - a[2]
+				local ln = new("Frame", {Size = UDim2.fromOffset(0, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Rotation = math.deg(math.atan2(dy, dx)),
+					BackgroundColor3 = A, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 202, Parent = box})
+				task.delay(1.0 + i * 0.16, function() if not finished then tw(ln, 0.3, {Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), 1)}) end end)
+			end
+			for i, p in ipairs(pts) do
+				local n = new("Frame", {Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(p[1], p[2]), BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 203, Parent = box}, {corner(4)})
+				task.delay(0.9 + i * 0.14, function() if not finished then tw(n, 0.4, {Size = UDim2.fromOffset(6, 6)}, Enum.EasingStyle.Back) end end)
+			end
+		end
+		local tsize = math.clamp(math.floor(vp.Y * 0.085), 26, 60)
+		local t3 = U.title3D(layer, S.TitleText, tsize, math.clamp(S.T3Depth, 2, 9), XC, 210)
+		t3.h.AnchorPoint, t3.h.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.63)
+		local tsc = new("UIScale", {Scale = 1.8, Parent = t3.h})
+		t3.alpha(1)
+		task.delay(1.5, function() if not finished then t3.alphaTo(0, 0.7); tw(tsc, 0.9, {Scale = 1}, Enum.EasingStyle.Back); if U.play then U.play("hit") end end end)
+		local tag = U.makeTag(layer, 20, 210, true)
+		tag.holder.AnchorPoint, tag.holder.Position = Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.63, tsize * 0.75 + 18)
+		tag.holder.GroupTransparency = 1
+		task.delay(2.4, function() if not finished then tw(tag.holder, 0.6, {GroupTransparency = 0}) end end)
+		local subTxt = "Blox Fruits Edition  ✦  " .. P("Tudo o que você precisa, ao seu alcance.|Everything you need, within reach.")
+		local sub = new("TextLabel", {Size = UDim2.new(1, 0, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.63, tsize * 0.75 + 50), BackgroundTransparency = 1, Text = "",
+			TextSize = 11, Font = fnt(false), TextColor3 = Color3.fromRGB(190, 195, 225), ZIndex = 210, Parent = layer})
+		local barW = math.clamp(vp.X * 0.4, 180, 340)
+		local bar = new("Frame", {Size = UDim2.fromOffset(barW, 5), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.8), BackgroundColor3 = white, BackgroundTransparency = 0.88, BorderSizePixel = 0, ZIndex = 210, Parent = layer}, {corner(3)})
+		local fill = new("Frame", {Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 211, Parent = bar}, {corner(3), new("UIGradient", {Color = ColorSequence.new(A, B)})})
+		local status = new("TextLabel", {Size = UDim2.fromOffset(barW, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.8, -15), BackgroundTransparency = 1, Text = "", TextSize = 10, Font = fnt(false),
+			TextColor3 = Color3.fromRGB(200, 205, 225), TextXAlignment = XL, ZIndex = 210, Parent = layer})
+		local pct = new("TextLabel", {Size = UDim2.fromOffset(barW, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.8, -15), BackgroundTransparency = 1, Text = "0%", TextSize = 10, Font = fnt(true),
+			TextColor3 = A, TextXAlignment = XR, ZIndex = 210, Parent = layer})
+		local tip = new("TextLabel", {Size = UDim2.new(1, -40, 0, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.855), BackgroundTransparency = 1, Text = "", TextSize = 10, Font = fnt(false),
+			TextColor3 = Color3.fromRGB(150, 156, 185), ZIndex = 210, Visible = S.IntroTips, Parent = layer})
+		if S.IntroSkip then
+			new("TextLabel", {Size = UDim2.new(1, 0, 0, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.885), BackgroundTransparency = 1, Text = P("toque para pular|tap to skip"),
+				TextSize = 10, Font = fnt(false), TextColor3 = Color3.fromRGB(120, 126, 155), ZIndex = 210, Parent = layer})
+		end
+		layer.InputBegan:Connect(function(i)
+			if S.IntroSkip and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then skip = true end
+		end)
+		if q == "High" then
+			task.spawn(function()
+				task.wait(1.2)
+				while alive and not finished do
+					local y0 = math.random(0, math.floor(vp.Y * 0.4))
+					local st = new("Frame", {Size = UDim2.fromOffset(120, 2), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(-60, y0), Rotation = 22, BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 202, Parent = layer})
+					new("UIGradient", {Transparency = NumberSequence.new(1, 0), Parent = st})
+					tw(st, 1.1, {Position = UDim2.fromOffset(vp.X + 80, y0 + vp.X * 0.4)}, Enum.EasingStyle.Quad)
+					task.delay(1.2, function() pcall(function() st:Destroy() end) end)
+					task.wait(1.6 + math.random())
+				end
+			end)
+		end
+		local steps = {"Iniciando...|Starting...", "Carregando módulos...|Loading modules...", "Sincronizando Blox Fruits...|Syncing Blox Fruits...", "Aplicando tema...|Applying theme...", "Pronto!|Ready!"}
+		local ic0, rcn = tick(), nil
+		local function finish()
+			if finished then return end
+			finished = true
+			if rcn then rcn:Disconnect() end
+			if U.play then U.play("success") end
+			local flash = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = white, BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 250, Parent = layer})
+			tw(flash, 0.5, {BackgroundTransparency = 1}); tw(lscale, 0.7, {Scale = 1.25}); tw(layer, 0.6, {GroupTransparency = 1}, Enum.EasingStyle.Quad)
+			tw(barT, 0.5, {Size = UDim2.new(1, 0, 0, 0)}); tw(barB, 0.5, {Size = UDim2.new(1, 0, 0, 0)})
+			task.delay(0.3, function() if onDone then pcall(onDone) end end)
+			task.delay(0.8, function() pcall(function() layer:Destroy() end); U.introActive = false end)
+		end
+		rcn = track(RS.RenderStepped:Connect(function(dt)
+			if finished then return end
+			dt = math.min(dt, 0.05)
+			local el = tick() - ic0
+			local prog = math.clamp(el / dur, 0, 1)
+			local warp = 0.6 + 4.4 * math.max(0, 1 - el / 2.2)
+			for _, s in ipairs(stars) do
+				s.d = s.d + s.s * dt * warp * 0.6
+				if s.d > 0.8 then s.d = 0.02 + math.random() * 0.05; s.a = math.random() * 6.283 end
+				s.f.Position = UDim2.fromScale(0.5 + math.cos(s.a) * s.d * 0.62, 0.5 + math.sin(s.a) * s.d)
+				local sz = 1 + s.d * 6
+				s.f.Size = UDim2.fromOffset(sz, sz)
+				s.f.BackgroundTransparency = 1 - math.min(1, s.d * 3)
+			end
+			if rays then rays.Rotation = el * 8 end
+			for i, b in ipairs(bands) do b.Position = UDim2.fromScale(0.5 + 0.08 * math.sin(el * 0.6 + i), 0.25 + i * 0.12 + 0.03 * math.cos(el * 0.5 + i)) end
+			local p = 1 - (1 - prog) ^ 2
+			fill.Size = UDim2.new(p, 0, 1, 0)
+			pct.Text = math.floor(p * 100) .. "%"
+			status.Text = P(steps[math.clamp(math.floor(prog * 4) + 1, 1, 5)])
+			sub.Text = typed(subTxt, math.floor(math.max(0, el - 2.7) * 36))
+			if S.IntroTips then tip.Text = P(TIPS[(math.floor(el / 1.8) % #TIPS) + 1]) end
+			if (prog >= 1 and el > dur + 0.3) or skip then finish() end
+		end))
+	end
+end)
+
+------------------------------------------------------------------
+-- 5) EFEITOS: borda animada, sombra, brilho, partículas, rastro, desfoque, intro
+------------------------------------------------------------------
+U.run(function()
+	ORD.fx = 10.6
+	local mc = main:FindFirstChildOfClass("UICorner")
+	local ov = new("Frame", {Name = "CelestBorder", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 30, Visible = false, Parent = main}, {corner(S.WinCorner)})
+	local ovc = ov:FindFirstChildOfClass("UICorner")
+	local ovs = new("UIStroke", {Thickness = S.BorderThick, Color = white, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = ov})
+	local ovg = new("UIGradient", {Parent = ovs})
+	local function paintBorder()
+		ovg.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, T.acc), ColorSequenceKeypoint.new(0.5, T.acc2), ColorSequenceKeypoint.new(1, T.acc)})
+		ovs.Thickness = S.BorderThick
+	end
+	repaints[#repaints + 1] = paintBorder
+	local shadow = {}
+	for i = 1, 4 do shadow[i] = new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 0, Visible = false, Parent = gui}, {corner(14 + i * 6)}) end
+	local sweep = new("Frame", {Size = UDim2.new(0, 70, 1.6, 0), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.2, 0, 0.5, 0), Rotation = 18, BackgroundColor3 = white, BorderSizePixel = 0, ZIndex = 38, Visible = false, Parent = root},
+		{new("UIGradient", {Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.9), NumberSequenceKeypoint.new(1, 1)})})})
+	task.spawn(function()
+		while alive do
+			task.wait(6 + math.random() * 5)
+			if S.ShineSweep and shown and not S.ReducedMotion then
+				sweep.Visible, sweep.Position = true, UDim2.new(-0.15, 0, 0.5, 0)
+				tw(sweep, 1.4, {Position = UDim2.new(1.15, 0, 0.5, 0)}, Enum.EasingStyle.Quad)
+				task.wait(1.5)
+				sweep.Visible = false
+			end
+		end
+	end)
+	local pl = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0, Parent = root})
+	local parts = {}
+	local function buildParts()
+		for _, p in ipairs(parts) do pcall(function() p.l:Destroy() end) end
+		table.clear(parts)
+		local k = S.Particles
+		if k == "None" then return end
+		local glyph = (k == "Petals") and "✿" or ((k == "Snow") and "❄" or "●")
+		for i = 1, 26 do
+			local l = new("TextLabel", {Size = UDim2.fromOffset(16, 16), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Text = glyph,
+				TextSize = (k == "Fireflies") and (7 + i % 5) or (8 + (i * 5) % 9), Font = Enum.Font.GothamBold, TextColor3 = white, ZIndex = 0, Parent = pl})
+			parts[i] = {l = l, x = math.random(), y = math.random(), v = 0.03 + math.random() * 0.06, ph = math.random() * 6.28, i = i}
+		end
+	end
+	local blur = Instance.new("BlurEffect")
+	blur.Name, blur.Size, blur.Parent = "CelestBlur", 0, Lighting
+	table.insert(U.onUnload, function() pcall(function() blur:Destroy() end) end)
+	U.loop(0.3, function() tw(blur, 0.3, {Size = (S.BlurBg and shown) and S.BlurSz or 0}) end)
+	U.onFrame(function(dt, t)
+		ov.Visible = S.AnimBorder and shown
+		if ov.Visible then ovg.Rotation = (t * S.BorderSpeed) % 360 end
+		local vis = S.Shadow and shown and main.Visible
+		for i, f in ipairs(shadow) do
+			f.Visible = vis
+			if vis then
+				local grow = S.ShadowSize * i * 0.55
+				f.Position = main.Position
+				f.Size = UDim2.fromOffset(main.AbsoluteSize.X + grow, main.AbsoluteSize.Y + grow)
+				f.BackgroundTransparency = 1 - 0.07 * (1 - main.GroupTransparency)
+			end
+		end
+		pl.Visible = shown and S.Particles ~= "None"
+		if not pl.Visible then return end
+		local k = S.Particles
+		for _, p in ipairs(parts) do
+			if not S.ReducedMotion then
+				if k == "Fireflies" then p.x = p.x + math.sin(t * 0.6 + p.ph) * 0.02 * dt; p.y = p.y + math.cos(t * 0.5 + p.ph * 1.3) * 0.015 * dt
+				elseif k == "Embers" then p.y = p.y - p.v * dt * 1.6; p.x = p.x + math.sin(t + p.ph) * 0.01 * dt
+				else p.y = p.y + p.v * dt; p.x = p.x + math.sin(t * 0.8 + p.ph) * 0.012 * dt end
+			end
+			if p.y > 1.05 then p.y = -0.05 elseif p.y < -0.05 then p.y = 1.05 end
+			if p.x > 1.05 then p.x = -0.05 elseif p.x < -0.05 then p.x = 1.05 end
+			p.l.Position = UDim2.fromScale(p.x, p.y)
+			local c
+			if k == "Fireflies" then c = (p.i % 2 == 0) and T.acc or T.acc2; p.l.TextTransparency = 0.25 + 0.55 * (0.5 + 0.5 * math.sin(t * 2 + p.ph))
+			elseif k == "Embers" then c = Color3.fromRGB(255, 140 + (p.i * 7) % 80, 50); p.l.TextTransparency = 0.3 + 0.4 * (0.5 + 0.5 * math.sin(t * 3 + p.ph))
+			elseif k == "Petals" then c = Color3.fromRGB(255, 170, 205); p.l.Rotation = (t * 40 + p.ph * 50) % 360; p.l.TextTransparency = 0.35
+			else c = white; p.l.TextTransparency = 0.3 end
+			p.l.TextColor3 = c
+		end
+	end)
+	local tl = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 85, Parent = gui})
+	local lastT = 0
+	track(UIS.InputChanged:Connect(function(i)
+		if not S.Trail or S.ReducedMotion then return end
+		local ok = i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement
+		if not ok or tick() - lastT < 0.025 or #tl:GetChildren() > 70 then return end
+		lastT = tick()
+		local inset, s = GuiService:GetGuiInset(), S.TrailSize
+		local f = new("Frame", {Size = UDim2.fromOffset(s, s), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(i.Position.X + inset.X, i.Position.Y + inset.Y),
+			BackgroundColor3 = (math.floor(tick() * 5) % 2 == 0) and T.acc or T.acc2, BorderSizePixel = 0, Parent = tl}, {corner(s)})
+		tw(f, 0.5, {Size = UDim2.fromOffset(2, 2), BackgroundTransparency = 1}, Enum.EasingStyle.Quad)
+		task.delay(0.55, function() pcall(function() f:Destroy() end) end)
+	end))
+	local function applyCorner()
+		local r = UDim.new(0, S.WinCorner)
+		if mc then mc.CornerRadius = r end
+		if ovc then ovc.CornerRadius = r end
+	end
+	hook3b(function() applyCorner(); buildParts(); paintBorder() end)
+	local sc = U.addPage("fx", "Efeitos|Effects", "❂")
+	section(sc, "Painel|Panel")
+	local g = group(sc, "fx")
+	toggle(g, "Borda de gradiente girando|Spinning gradient border", "AnimBorder")
+	slider(g, "Velocidade da borda|Border speed", 10, 360, "BorderSpeed", nil, "°/s")
+	slider(g, "Espessura da borda|Border thickness", 1, 5, "BorderThick", paintBorder, " px")
+	toggle(g, "Sombra atrás do painel|Shadow behind the panel", "Shadow")
+	slider(g, "Tamanho da sombra|Shadow size", 4, 40, "ShadowSize", nil, " px")
+	toggle(g, "Brilho cruzando o painel|Shine sweeping across the panel", "ShineSweep")
+	slider(g, "Arredondamento da janela|Window roundness", 4, 20, "WinCorner", applyCorner, " px")
+	toggle(g, "Desfocar o jogo atrás do painel|Blur the game behind the panel", "BlurBg")
+	slider(g, "Intensidade do desfoque|Blur strength", 2, 30, "BlurSz", nil, " px")
+	section(sc, "Partículas e rastro|Particles and trail")
+	g = group(sc, "fx")
+	dropdown(g, "Partículas dentro do painel|Particles inside the panel", {{"Fireflies", "Vaga-lumes|Fireflies"}, {"Embers", "Brasas|Embers"}, {"Petals", "Pétalas|Petals"}, {"Snow", "Neve|Snow"}, {"None", "Nenhuma|None"}}, "Particles", buildParts)
+	toggle(g, "Rastro luminoso do dedo|Glowing finger trail", "Trail")
+	slider(g, "Tamanho do rastro|Trail size", 4, 24, "TrailSize", nil, " px")
+	section(sc, "Intro")
+	g = group(sc, "fx")
+	toggle(g, "Mostrar intro ao executar|Show intro on start", "IntroOn")
+	dropdown(g, "Estilo|Style", {{"Galaxy", "Galáxia|Galaxy"}, {"Eclipse", "Eclipse"}, {"Aurora", "Aurora"}, {"Minimal", "Minimal"}}, "IntroStyle")
+	dropdown(g, "Qualidade|Quality", {{"High", "Alta|High"}, {"Medium", "Média|Medium"}, {"Low", "Baixa|Low"}}, "IntroQuality")
+	slider(g, "Duração|Duration", 3, 10, "IntroTime", nil, " s")
+	toggle(g, "Barras de cinema|Cinema bars", "IntroBars")
+	toggle(g, "Dicas durante a intro|Tips during the intro", "IntroTips")
+	toggle(g, "Tocar para pular|Tap to skip", "IntroSkip")
+	button(g, "▶ Testar intro|▶ Test intro", function()
+		local was = shown
+		if was then U.setShown(false) end
+		task.delay(0.6, function() U.intro(function() if was then U.setShown(true) end end) end)
+	end, true)
+end)
+
+------------------------------------------------------------------
+-- 6) SISTEMAS: HUD, dock, furtivo, tela preta, pânico, auto-save, slots, checklist
+------------------------------------------------------------------
+U.run(function()
+	ORD.systems = 10.8
+	local FEATS = {{"AutoLevel", "Auto Level"}, {"Farm", "Farm"}, {"AutoBoss", "Boss"}, {"AutoElite", "Elite"}, {"Chest", "Baús|Chests"}, {"FruitGrab", "Frutas|Fruits"},
+		{"Bring", "Puxar mobs|Bring mobs"}, {"Safe", "Seguro|Safe"}, {"Skills", "Skills"}, {"Fly", "Voar|Fly"}, {"Noclip", "Noclip"}, {"EspPlayers", "ESP"}, {"Sniper", "Sniper"},
+		{"RaidOn", "Raid"}, {"MatOn", "Materiais|Materials"}, {"MastOn", "Maestria|Mastery"}, {"Fullbright", "Fullbright"}, {"BlackScreen", "Tela preta|Black screen"}}
+	local FLAB = {}
+	for _, f in ipairs(FEATS) do FLAB[f[1]] = f[2] end
+	local CB = {Fullbright = function() GM.applyLight() end}
+
+	-- HUD
+	local hud = new("Frame", {Name = "CelestHud", Size = UDim2.fromOffset(176, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(0, 12, 0, 100), BackgroundColor3 = T.bg,
+		BackgroundTransparency = S.HudAlpha / 100, Visible = S.HudOn, ZIndex = 20, Parent = gui},
+		{corner(8), new("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}),
+			new("UIPadding", {PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7), PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9)})})
+	bind(hud, "BackgroundColor3", "bg"); stroke(hud, "acc", 1)
+	local hs = new("UIScale", {Parent = hud})
+	local hl = {}
+	for i = 1, 5 do
+		hl[i] = txt({Size = UDim2.new(1, 0, 0, 14), Text = "", TextSize = 10, TextXAlignment = XL, TextTruncate = AT, ZIndex = 21, LayoutOrder = i, Parent = hud}, i == 1, i == 1 and "acc" or "text")
+	end
+	U.makeDrag(hud, hud)
+	local function applyHud() hud.Visible, hud.BackgroundTransparency, hs.Scale = S.HudOn, S.HudAlpha / 100, S.HudScale / 100 end
+	U.loop(1, function()
+		if not S.HudOn then return end
+		hl[1].Text = "CELEST HUB  •  " .. (U.statusFn() or P("Ocioso|Idle"))
+		hl[2].Text = "Lv " .. U.fmt(U.gv("Level") or 0) .. "  •  " .. U.fmt(U.gv("Beli") or 0)
+		hl[3].Text = "Beli/h " .. U.fmt(GM.rate("Beli")) .. "  •  +" .. U.fmt(GM.gain("Beli"))
+		hl[4].Text = P("Sessão |Session ") .. GM.clock(tick() - t0)
+		hl[5].Text = (U.fps or 0) .. " fps"
+	end)
+
+	-- dock de atalhos
+	local dock = new("Frame", {Name = "CelestDock", AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(0, 0), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -90),
+		BackgroundColor3 = T.bg, BackgroundTransparency = 0.25, Visible = S.DockOn, ZIndex = 35, Parent = gui},
+		{corner(14), new("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)})})
+	bind(dock, "BackgroundColor3", "bg"); stroke(dock, "acc", 1)
+	local dlay = new("UIListLayout", {Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = dock})
+	U.makeDrag(dock, dock)
+	local dbtns = {}
+	local function buildDock()
+		for _, c in ipairs(dock:GetChildren()) do if c:IsA("TextButton") then c:Destroy() end end
+		table.clear(dbtns)
+		dock.Visible = S.DockOn
+		dlay.FillDirection = S.DockVert and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+		for i, k in ipairs(S.DockItems) do
+			if FLAB[k] then
+				local b = new("TextButton", {Size = UDim2.fromOffset(S.DockVert and 110 or 0, S.DockSize), AutomaticSize = S.DockVert and Enum.AutomaticSize.None or Enum.AutomaticSize.X, BackgroundColor3 = T.card,
+					Text = P(FLAB[k]), TextSize = 11, AutoButtonColor = false, TextColor3 = T.text, Font = fnt(true), LayoutOrder = i, ZIndex = 36, Parent = dock},
+					{corner(10), new("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)})})
+				b.MouseButton1Click:Connect(function()
+					U.sfx("toggle")
+					S[k] = not S[k]
+					if CB[k] then pcall(CB[k]) end
+					syncAll()
+				end)
+				dbtns[#dbtns + 1] = {b, k}
+			end
+		end
+	end
+	U.loop(0.25, function()
+		if not S.DockOn then return end
+		for _, e in ipairs(dbtns) do
+			local on = S[e[2]]
+			e[1].BackgroundColor3 = on and T.acc or T.card
+			e[1].TextColor3 = on and T.dark or T.text
+		end
+	end)
+
+	-- tela preta
+	local bs = new("Frame", {Name = "CelestBlack", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, Visible = false, ZIndex = 400, Active = true, Parent = gui})
+	local bsl = new("TextLabel", {Size = UDim2.new(1, 0, 0, 40), Position = UDim2.fromScale(0, 0.44), BackgroundTransparency = 1, Text = "", TextSize = 13, Font = Enum.Font.Gotham,
+		TextColor3 = Color3.fromRGB(80, 84, 100), ZIndex = 401, Parent = bs})
+	local lastTap = 0
+	local function applyBlack()
+		bs.Visible = S.BlackScreen
+		pcall(function() RS:Set3dRenderingEnabled(not S.BlackScreen) end)
+	end
+	bs.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			if tick() - lastTap < 0.45 then S.BlackScreen = false; applyBlack(); syncAll() end
+			lastTap = tick()
+		end
+	end)
+	CB.BlackScreen = applyBlack
+	U.loop(1, function()
+		if S.BlackScreen then bsl.Text = P("Tela preta ativa • toque 2x para sair|Black screen on • double tap to exit") .. "\n" .. (U.fps or 0) .. " fps  •  Lv " .. U.fmt(U.gv("Level") or 0) end
+	end)
+	table.insert(U.onUnload, function() S.BlackScreen = false; pcall(function() RS:Set3dRenderingEnabled(true) end) end)
+
+	-- modo furtivo
+	local FARMK = {"AutoLevel", "Farm", "AutoBoss", "AutoElite", "Chest", "FruitGrab", "RaidOn", "MatOn", "MastOn"}
+	local saved, trig, lastHop = nil, false, 0
+	local function restore()
+		if saved then for k in pairs(saved) do S[k] = true end saved = nil; syncAll() end
+	end
+	U.loop(1, function()
+		if not S.StealthOn then if trig then trig = false; restore() end return end
+		local r = GM.root()
+		if not r then return end
+		local who
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= lp then
+				local hr = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if hr and (hr.Position - r.Position).Magnitude <= S.StealthRange then who = p break end
+			end
+		end
+		if who then
+			if not trig then
+				trig = true
+				toast("⚠ Furtivo|⚠ Stealth", safe(who.DisplayName) .. P(" está por perto!| is nearby!"), 4)
+				GM.webhook("⚠ " .. P("Jogador por perto|Player nearby"), who.DisplayName, 15158332)
+				if S.StealthAct == "Pause" then
+					saved = {}
+					for _, k in ipairs(FARMK) do if S[k] then saved[k] = true; S[k] = false end end
+					syncAll()
+				end
+			end
+			if S.StealthAct == "Hop" and tick() - lastHop > 30 then lastHop = tick(); GM.hop() end
+		elseif trig then
+			trig = false
+			toast("Furtivo|Stealth", "Caminho livre.|All clear.", 2)
+			restore()
+		end
+	end)
+
+	-- pânico
+	pcall(function() local o = parentGui:FindFirstChild("CelestPanic") if o then o:Destroy() end end)
+	local pg = new("ScreenGui", {Name = "CelestPanic", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 1000})
+	pg.Parent = parentGui
+	local pb = new("TextButton", {Size = UDim2.fromOffset(30, 30), Position = UDim2.new(0, 8, 1, -46), BackgroundColor3 = Color3.fromRGB(30, 30, 38), BackgroundTransparency = 0.55, Text = "⏻", TextSize = 15,
+		TextColor3 = white, Font = Enum.Font.GothamBold, AutoButtonColor = false, Visible = S.PanicBtn, Parent = pg}, {corner(15)})
+	local pst = U.makeDrag(pb, pb)
+	local hidden = false
+	local function panic()
+		if hidden then gui.Enabled = true; hidden = false return end
+		for _, f in ipairs(FEATS) do if S[f[1]] == true then S[f[1]] = false; if CB[f[1]] then pcall(CB[f[1]]) end end end
+		syncAll()
+		S.BlackScreen = false; applyBlack()
+		gui.Enabled = false
+		hidden = true
+	end
+	pb.MouseButton1Click:Connect(function() if not pst.moved then panic() end end)
+	track(UIS.InputBegan:Connect(function(i, gp)
+		if not gp and i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode.Name == S.PanicKey then panic() end
+	end))
+	table.insert(U.onUnload, function() pcall(function() pg:Destroy() end) end)
+
+	-- salvar e slots
+	local function snapshot() return HS:JSONEncode(S) end
+	local function applyTable(d)
+		for k, v in pairs(S) do if d[k] ~= nil and type(d[k]) == type(v) then S[k] = d[k] end end
+		setTheme(nil, true); applyFont(); U.applyLayout(); U.applyGlass(); U.refreshProfile(); U.applyAll3(); syncAll()
+		uis.Scale = S.ScalePct / 100
+	end
+	local function slotFile(n) return "CelestHub_slot" .. n .. ".json" end
+	local sinceSave = 0
+	U.loop(15, function()
+		if not S.AutoSave then return end
+		sinceSave = sinceSave + 15
+		if sinceSave >= S.AutoSaveEvery then sinceSave = 0; pcall(function() writefile(FILE, snapshot()) end) end
+	end)
+	table.insert(U.onUnload, function() if S.AutoSave then pcall(function() writefile(FILE, snapshot()) end) end end)
+
+	-- checklist diário
+	local ckG
+	local function refreshCheck()
+		clearGroup(ckG)
+		if #S.Check == 0 then rowItem(ckG, "Sem tarefas. Adicione acima.|No tasks. Add one above.", {}) end
+		for i, it in ipairs(S.Check) do
+			rowItem(ckG, (it.d and "☑ " or "☐ ") .. safe(it.t), {
+				{t = it.d and "Desfazer|Undo" or "OK", primary = not it.d, w = 58, cb = function() it.d = not it.d; refreshCheck() end},
+				{t = "✕", w = 30, cb = function() table.remove(S.Check, i); refreshCheck() end},
+			})
+		end
+	end
+	local function checkReset()
+		local k = os.date("%Y-%m-%d", os.time() - S.CheckReset * 3600)
+		if S.CheckDay ~= k then S.CheckDay = k; for _, it in ipairs(S.Check) do it.d = false end if ckG then refreshCheck() end end
+	end
+	U.loop(60, checkReset)
+
+	hook3b(function() applyHud(); buildDock(); applyBlack() end)
+
+	local sc = U.addPage("systems", "Sistemas|Systems", "▤")
+	section(sc, "HUD na tela|On-screen HUD")
+	local g = group(sc, "systems")
+	toggle(g, "Mostrar HUD (arrastável)|Show HUD (draggable)", "HudOn", applyHud)
+	slider(g, "Tamanho|Size", 60, 160, "HudScale", applyHud, "%")
+	slider(g, "Transparência|Transparency", 0, 90, "HudAlpha", applyHud, "%")
+	section(sc, "Dock de atalhos|Shortcut dock", "Botões na tela para ligar e desligar suas funções favoritas.|On-screen buttons to toggle your favorite features.")
+	g = group(sc, "systems")
+	toggle(g, "Mostrar dock (arrastável)|Show dock (draggable)", "DockOn", buildDock)
+	toggle(g, "Dock na vertical|Vertical dock", "DockVert", buildDock)
+	slider(g, "Tamanho dos botões|Button size", 26, 56, "DockSize", buildDock, " px")
+	local fopts = {}
+	for _, f in ipairs(FEATS) do fopts[#fopts + 1] = {f[1], f[2]} end
+	dropdown(g, "Função|Feature", fopts, "DockPick")
+	button(g, "Adicionar ao dock|Add to the dock", function()
+		for _, k in ipairs(S.DockItems) do if k == S.DockPick then toast("Dock", "Já está no dock.|Already in the dock.", 2) return end end
+		table.insert(S.DockItems, S.DockPick)
+		buildDock()
+	end, true)
+	button(g, "Remover do dock|Remove from the dock", function()
+		for i, k in ipairs(S.DockItems) do if k == S.DockPick then table.remove(S.DockItems, i) break end end
+		buildDock()
+	end)
+	button(g, "Limpar o dock|Clear the dock", function() S.DockItems = {}; buildDock() end)
+	section(sc, "Modo furtivo|Stealth mode", "Reage quando outro jogador chega perto de você.|Reacts when another player gets close.")
+	g = group(sc, "systems")
+	toggle(g, "Ativar modo furtivo|Enable stealth mode", "StealthOn")
+	slider(g, "Distância de alerta|Alert distance", 30, 400, "StealthRange", nil, " st")
+	dropdown(g, "Ao detectar|On detect", {{"Pause", "Pausar o farm|Pause farming"}, {"Hop", "Trocar de servidor|Switch server"}, {"Alert", "Só avisar|Only alert"}}, "StealthAct")
+	section(sc, "Economia e segurança|Saving and safety")
+	g = group(sc, "systems")
+	toggle(g, "Tela preta (economiza bateria e GPU)|Black screen (saves battery and GPU)", "BlackScreen", applyBlack, "Toque 2x para sair|Double tap to exit")
+	toggle(g, "Botão de pânico ⏻ na tela|Panic button ⏻ on screen", "PanicBtn", function(v) pb.Visible = v end, "Esconde tudo e desliga as funções|Hides everything and turns features off")
+	input(g, "Tecla de pânico (PC)|Panic key (PC)", "ex: End|e.g. End", function(t)
+		local k = t:gsub("%s", "")
+		local ok, kc = pcall(function() return Enum.KeyCode[k] end)
+		if ok and kc then S.PanicKey = k; toast("Pânico|Panic", safe(k), 2) else toast("Pânico|Panic", "Tecla inválida.|Invalid key.", 2) end
+	end)
+	info(g, "Tecla atual|Current key", function() return S.PanicKey end)
+	button(g, "⏻ Acionar pânico agora|⏻ Trigger panic now", function() panic() end)
+	section(sc, "Checklist diário|Daily checklist")
+	g = group(sc, "systems")
+	input(g, "Nova tarefa|New task", "texto e Enter|text and Enter", function(t) table.insert(S.Check, {t = t:sub(1, 40), d = false}); refreshCheck() end)
+	slider(g, "Reiniciar às|Reset at", 0, 23, "CheckReset", checkReset, "h")
+	button(g, "Adicionar sugestões|Add suggestions", function()
+		for _, t in ipairs({"Quest diária|Daily quest", "Guardar frutas|Store fruits", "Checar Elite Hunter|Check Elite Hunter", "Resgatar códigos|Redeem codes"}) do table.insert(S.Check, {t = P(t), d = false}) end
+		refreshCheck()
+	end)
+	ckG = group(sc, "systems")
+	checkReset(); refreshCheck()
+	section(sc, "Salvar e slots|Save and slots")
+	g = group(sc, "systems")
+	toggle(g, "Auto-save da configuração|Auto-save settings", "AutoSave")
+	slider(g, "Intervalo do auto-save|Auto-save interval", 30, 600, "AutoSaveEvery", nil, " s")
+	for n = 1, 3 do
+		button(g, "Salvar no slot " .. n .. "|Save to slot " .. n, function()
+			local ok = pcall(function() writefile(slotFile(n), snapshot()) end)
+			toast("Slot " .. n, ok and "Salvo!|Saved!" or "Seu executor não salva arquivos.|Your executor can't save files.", 2.5)
+		end)
+		button(g, "Carregar slot " .. n .. "|Load slot " .. n, function()
+			local ok, d = pcall(function() if isfile and isfile(slotFile(n)) then return HS:JSONDecode(readfile(slotFile(n))) end end)
+			if ok and type(d) == "table" then applyTable(d); toast("Slot " .. n, "Carregado!|Loaded!", 2.5) else toast("Slot " .. n, "Slot vazio.|Empty slot.", 2.5) end
+		end, true)
+	end
+	button(g, "Exportar configuração (copiar)|Export settings (copy)", function() pcall(function() setclipboard(snapshot()) end) toast("Exportar|Export", "Copiado!|Copied!", 2) end)
+	input(g, "Importar configuração|Import settings", "cole o texto e Enter|paste the text and Enter", function(t)
+		local ok, d = pcall(function() return HS:JSONDecode(t) end)
+		if ok and type(d) == "table" then applyTable(d); toast("Importar|Import", "OK", 2) else toast("Importar|Import", "Texto inválido.|Invalid text.", 3) end
+	end)
+	section(sc, "Histórico de avisos|Alert history")
+	g = group(sc, "systems")
+	local logL = para(g, "Nenhum aviso ainda.|No alerts yet.")
+	U.loop(1.5, function()
+		if shown and U.alog and #U.alog > 0 then logL.Text = table.concat(U.alog, "\n", 1, math.min(#U.alog, 15)) end
+	end)
+	button(g, "Limpar histórico|Clear history", function() U.alog = {}; logL.Text = P("Nenhum aviso ainda.|No alerts yet.") end)
+end)
+
+U.applyAll3()
+U.run(function()
+	task.delay(10, function() if alive then toast("Celest Hub", "v1.2 · Marca, Perfil, Sons, Sistemas ✦|v1.2 · Brand, Profile, Sounds, Systems ✦", 4) end end)
+end)
+-- ===== FIM DA PARTE 3B =====
