@@ -1,605 +1,3 @@
-getgenv().CP1 = [==[
-------------------------------------------------------------------
--- CELEST HUB PLUS · módulo A (Combate+ e Rotas)
-------------------------------------------------------------------
-local PL = {}
-local function PLX(name, fn)
-	local ok, e = pcall(fn)
-	if not ok then warn("[Celest Plus] " .. name .. " → " .. tostring(e)) end
-end
-
-PLX("defaults", function()
-	U.defaults({
-		FA = false, FAMode = "Net", FASpeed = "Fast", FARange = 60, FAMax = 8, FAAlways = false,
-		HitOn = false, HitSize = 30, FMOn = false, FMName = "", Stat2 = "Defense", StatAlt = false,
-		Wps = "",
-		PSnow = false, PCount = 40, PSize = 6, PSpeed = 60, PWind = 15, PSway = 14, PAlpha = 15, PColor = "White", PShape = "Dot", PFront = false,
-		HUD = false, ZoomFree = false, Adaptive = true, AdaptFPS = 22, AutoSave = false, Black = false,
-		KbFA = "None", KbAutoLevel = "None", KbFarm = "None", KbFly = "None", KbNoclip = "None", KbHide = "None", KbBlack = "None",
-	})
-end)
-PL.keys = {{"None", "Nenhuma|None"}, "F", "G", "H", "J", "K", "L", "Z", "X", "C", "V", "B", "N", "M", "One", "Two", "Three"}
-
--- anti-AFK extra
-PLX("afk", function()
-	track(lp.Idled:Connect(function() pcall(function() VU:CaptureController(); VU:ClickButton1(Vector2.new()) end) end))
-end)
-
-------------------------------------------------------------------
--- FAST ATTACK (estilo Redz)
-------------------------------------------------------------------
-PLX("fast", function()
-	local net = {}
-	local function getNet()
-		if net.a and net.a.Parent and net.h and net.h.Parent then return net.a, net.h end
-		local m = RepS:FindFirstChild("Modules")
-		local n = m and m:FindFirstChild("Net")
-		if n then net.a, net.h = n:FindFirstChild("RE/RegisterAttack"), n:FindFirstChild("RE/RegisterHit") end
-		return net.a, net.h
-	end
-	local function click() pcall(function() VU:CaptureController(); VU:ClickButton1(Vector2.new(900, 500)) end) end
-	local function targets()
-		local r, folder, list = GM.root(), workspace:FindFirstChild("Enemies"), {}
-		if not r or not folder then return list end
-		for _, m in ipairs(folder:GetChildren()) do
-			local h, mr = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
-			if h and mr and h.Health > 0 and (mr.Position - r.Position).Magnitude <= S.FARange then
-				list[#list + 1] = {m, mr}
-				if #list >= S.FAMax then break end
-			end
-		end
-		return list
-	end
-	function PL.netOk() local a, h = getNet() return a ~= nil and h ~= nil end
-	function PL.hit()
-		local list = targets()
-		if #list == 0 then return false end
-		local a, h = getNet()
-		if S.FAMode ~= "Click" and a and h then
-			pcall(function() a:FireServer(0); h:FireServer(list[1][2], list) end)
-		end
-		click()
-		if S.FAMode == "Triple" then click(); click() end
-		return true
-	end
-	local delays = {Normal = 0.12, Fast = 0.06, Ultra = 0.025}
-	task.spawn(function()
-		while alive do
-			task.wait(delays[S.FASpeed] or 0.06)
-			if S.FA and (S.FAAlways or S.AutoLevel or S.Farm or S.AutoBoss or S.AutoElite or S.FMOn) and not GM.safeUp then
-				if S.AutoEquip then pcall(GM.equip) end
-				pcall(PL.hit)
-			end
-		end
-	end)
-end)
-
-------------------------------------------------------------------
--- HITBOX, FARM DE MOB ESPECÍFICO, STATUS ALTERNADO
-------------------------------------------------------------------
-PLX("hitbox", function()
-	U.loop(0.6, function()
-		if not S.HitOn then return end
-		local folder, r = workspace:FindFirstChild("Enemies"), GM.root()
-		if not folder or not r then return end
-		for _, m in ipairs(folder:GetChildren()) do
-			local mr = m:FindFirstChild("HumanoidRootPart")
-			if mr and (mr.Position - r.Position).Magnitude < 350 then
-				mr.Size = Vector3.new(S.HitSize, S.HitSize, S.HitSize)
-				mr.Transparency = 0.85
-				mr.CanCollide = false
-			end
-		end
-	end)
-	function PL.hitReset()
-		local folder = workspace:FindFirstChild("Enemies")
-		if not folder then return end
-		for _, m in ipairs(folder:GetChildren()) do
-			local mr = m:FindFirstChild("HumanoidRootPart")
-			if mr then mr.Size = Vector3.new(2, 2, 1); mr.Transparency = 1 end
-		end
-	end
-end)
-
-PLX("farmmob", function()
-	local base = GM.anyAuto
-	GM.anyAuto = function() return base() or S.FMOn end
-	U.loop(0.05, function()
-		if not S.FMOn or S.AutoLevel or not GM.root() then return end
-		if S.AutoEquip then GM.equip() end
-		local r, folder, name = GM.root(), workspace:FindFirstChild("Enemies"), S.FMName:lower()
-		if not folder then return end
-		local best, bd
-		for _, m in ipairs(folder:GetChildren()) do
-			local h, mr = m:FindFirstChildOfClass("Humanoid"), m:FindFirstChild("HumanoidRootPart")
-			if h and mr and h.Health > 0 and (name == "" or m.Name:lower():find(name, 1, true)) then
-				local d = (mr.Position - r.Position).Magnitude
-				if not bd or d < bd then best, bd = mr, d end
-			end
-		end
-		if best then GM.hoverTo(best.Position); GM.bring(best) end
-	end)
-	U.loop(1, function()
-		if S.AutoStats and S.StatAlt then GM.invoke("AddPoint", S.Stat2, S.StatPts) end
-	end)
-end)
-
-PLX("page_combat", function()
-	pcall(function() ORD.cb = 13 end)
-	local sc = U.addPage("cb", "Combate+|Combat+", "⚡")
-	U.section(sc, "Fast Attack (estilo Redz)|Fast Attack (Redz style)", "Golpeia todos os monstros próximos de uma vez. Se os remotes do jogo não forem encontrados, usa cliques rápidos.|Hits every nearby enemy at once. If the game remotes aren't found, it falls back to fast clicks.")
-	local g = U.group(sc, "cb")
-	U.toggle(g, "Fast Attack no farm|Fast Attack while farming", "FA", function(v)
-		if v then U.toast("Fast Attack", PL.netOk() and "Remotes encontrados.|Remotes found." or "Remotes não encontrados: usando cliques.|Remotes not found: using clicks.", 3) end
-	end)
-	U.dropdown(g, "Modo|Mode", {{"Net", "Net + Clique|Net + Click"}, {"Click", "Só clique|Click only"}, {"Triple", "Clique triplo|Triple click"}}, "FAMode")
-	U.dropdown(g, "Velocidade|Speed", {{"Normal", "Normal"}, {"Fast", "Rápido|Fast"}, {"Ultra", "Ultra"}}, "FASpeed")
-	U.slider(g, "Alcance|Range", 20, 150, "FARange", nil, " st")
-	U.slider(g, "Máx. de alvos por golpe|Max targets per hit", 1, 20, "FAMax")
-	U.toggle(g, "Atacar mesmo sem farm ligado|Attack even when not farming", "FAAlways")
-	U.info(g, "Remotes de ataque|Attack remotes", function() return PL.netOk() and "✔" or "✘" end)
-	U.button(g, "Testar ataque|Test attack", function()
-		local ok = PL.hit()
-		U.toast("Fast Attack", ok and "Golpe enviado!|Hit sent!" or "Nenhum monstro no alcance.|No enemy in range.", 2)
-	end, true)
-
-	U.section(sc, "Hitbox dos monstros|Enemy hitbox", "Aumenta a área de acerto dos monstros. Pode deixar alguns NPCs estranhos; desligue se algo bugar.|Enlarges enemy hit areas. Can make some NPCs act odd; turn it off if something glitches.")
-	g = U.group(sc, "cb")
-	U.toggle(g, "Aumentar hitbox|Enlarge hitbox", "HitOn", function(v) if not v then PL.hitReset() end end)
-	U.slider(g, "Tamanho|Size", 10, 80, "HitSize", nil, " st")
-
-	U.section(sc, "Farm de mob específico|Specific mob farm")
-	g = U.group(sc, "cb")
-	U.toggle(g, "Farmar este mob|Farm this mob", "FMOn")
-	U.input(g, "Nome do mob (parte do nome)|Mob name (part of it)", "ex: Bandit|e.g. Bandit", function(t)
-		S.FMName = t
-		U.toast("Farm+", t, 2)
-	end)
-	U.button(g, "Usar o mob da minha quest|Use my quest mob", function()
-		local e = GM.questFor(U.gv("Level") or 1)
-		if e then S.FMName = e.mob; U.toast("Farm+", e.mob, 2) else U.toast("Farm+", "Sem quest para o seu nível.|No quest for your level.", 2) end
-	end)
-	U.button(g, "Limpar (mais próximo)|Clear (nearest)", function() S.FMName = "" end)
-	U.info(g, "Alvo|Target", function() return S.FMName ~= "" and S.FMName or "—" end)
-
-	U.section(sc, "Status em 2 atributos|Two-stat split", "Funciona junto com o Auto Status do painel Auto.|Works together with Auto Stats on the Auto tab.")
-	g = U.group(sc, "cb")
-	U.dropdown(g, "Segundo status|Second stat", {"Melee", "Defense", "Sword", "Gun", "Demon Fruit"}, "Stat2")
-	U.toggle(g, "Dividir pontos entre os dois|Split points between both", "StatAlt")
-end)
-
-------------------------------------------------------------------
--- ROTAS: pontos salvos, coordenadas, jogadores, servidor
-------------------------------------------------------------------
-PLX("page_routes", function()
-	pcall(function() ORD.wp = 14 end)
-	local sc = U.addPage("wp", "Rotas|Routes", "➤")
-	local function load()
-		local list = {}
-		for entry in S.Wps:gmatch("[^;]+") do
-			local n, x, y, z = entry:match("^(.-),(-?[%d%.]+),(-?[%d%.]+),(-?[%d%.]+)$")
-			if n then list[#list + 1] = {n = n, v = Vector3.new(tonumber(x), tonumber(y), tonumber(z))} end
-		end
-		return list
-	end
-	local function save(list)
-		local p = {}
-		for _, w in ipairs(list) do p[#p + 1] = string.format("%s,%.1f,%.1f,%.1f", w.n, w.v.X, w.v.Y, w.v.Z) end
-		S.Wps = table.concat(p, ";")
-	end
-	local function travel(v)
-		task.spawn(function()
-			GM.manual = true
-			pcall(GM.goTo, CFrame.new(v + Vector3.new(0, 3, 0)))
-			GM.manual = false
-		end)
-	end
-	local lg
-	local function render()
-		U.clearGroup(lg)
-		local list = load()
-		if #list == 0 then U.para(lg, "Nenhum ponto salvo ainda.|No saved points yet.") end
-		for i, w in ipairs(list) do
-			U.rowItem(lg, w.n .. string.format("  (%d, %d, %d)", math.floor(w.v.X), math.floor(w.v.Y), math.floor(w.v.Z)), {
-				{t = "Ir|Go", primary = true, w = 44, cb = function() travel(w.v) end},
-				{t = "✕", w = 30, cb = function() local l = load(); table.remove(l, i); save(l); render() end},
-			})
-		end
-	end
-
-	U.section(sc, "Salvar posição|Save position")
-	local g = U.group(sc, "wp")
-	U.input(g, "Salvar aqui como|Save here as", "nome + Enter|name + Enter", function(t)
-		local r = GM.root()
-		if not r then return end
-		local l = load()
-		l[#l + 1] = {n = (t:gsub("[;,|]", "")), v = r.Position}
-		save(l); render()
-		U.toast("Rotas|Routes", "Ponto salvo.|Point saved.", 2)
-	end)
-	U.button(g, "Copiar minhas coordenadas|Copy my coordinates", function()
-		local r = GM.root()
-		if not r then return end
-		local s = string.format("%d, %d, %d", math.floor(r.Position.X), math.floor(r.Position.Y), math.floor(r.Position.Z))
-		pcall(function() setclipboard(s) end)
-		U.toast("Rotas|Routes", s, 3)
-	end)
-	U.section(sc, "Pontos salvos|Saved points")
-	lg = U.group(sc, "wp")
-	render()
-
-	U.section(sc, "Ir até|Go to")
-	g = U.group(sc, "wp")
-	U.input(g, "Coordenadas x, y, z|Coordinates x, y, z", "ex: 1000, 50, -300|e.g. 1000, 50, -300", function(t)
-		local x, y, z = t:match("(-?[%d%.]+)[,%s]+(-?[%d%.]+)[,%s]+(-?[%d%.]+)")
-		if not x then U.toast("Rotas|Routes", "Formato inválido.|Invalid format.", 2) return end
-		travel(Vector3.new(tonumber(x), tonumber(y), tonumber(z)))
-	end)
-	U.input(g, "Jogador (nome)|Player (name)", "nome + Enter|name + Enter", function(t)
-		t = t:lower()
-		for _, pl in ipairs(Players:GetPlayers()) do
-			local hr = pl ~= lp and pl.Character and pl.Character:FindFirstChild("HumanoidRootPart")
-			if hr and (pl.Name:lower():find(t, 1, true) or pl.DisplayName:lower():find(t, 1, true)) then travel(hr.Position) return end
-		end
-		U.toast("Rotas|Routes", "Jogador não encontrado.|Player not found.", 2)
-	end)
-
-	U.section(sc, "Servidor|Server")
-	g = U.group(sc, "wp")
-	U.input(g, "Entrar por JobId|Join by JobId", "cole o JobId + Enter|paste JobId + Enter", function(t)
-		TPS:TeleportToPlaceInstance(game.PlaceId, (t:gsub("%s", "")), lp)
-	end)
-	U.button(g, "Copiar JobId deste servidor|Copy this server's JobId", function()
-		pcall(function() setclipboard(game.JobId) end)
-		U.toast("Servidor|Server", "JobId copiado.|JobId copied.", 2)
-	end)
-	U.button(g, "Servidor com poucos jogadores|Low-population server", function()
-		if not GM.hop() then U.toast("Servidor|Server", "Nenhum servidor encontrado.|No server found.", 3) end
-	end)
-	U.button(g, "Reentrar neste servidor|Rejoin this server", function() TPS:TeleportToPlaceInstance(game.PlaceId, game.JobId, lp) end)
-end)
-]==]
-local PART2 = [==[
-------------------------------------------------------------------
--- CELEST HUB PLUS · módulo B (Plus, Atalhos, Dados)
-------------------------------------------------------------------
-PLX("themes_add", function()
-	local d = {
-		Sakura = Th("#1a0f16", "#22141d", "#2c1a26", "#47283d", "#ffeaf4", "#c096ad", "#573348", "#170a11", "#ff8fc8", "#c79bff"),
-		Neon = Th("#07070f", "#0b0b18", "#10101f", "#1f1f3d", "#eaffff", "#7f86b3", "#262648", "#05050c", "#00f0ff", "#ff3df2"),
-		Ocean = Th("#06121a", "#0a1a25", "#0f2431", "#17394d", "#e2f6ff", "#79a9c2", "#1f4a61", "#050f16", "#2ec5ff", "#5b7cff"),
-		Sunset = Th("#1a0e12", "#22131a", "#2d1a22", "#4a2a35", "#fff0ea", "#c79a96", "#5a3342", "#180a0d", "#ff8a5b", "#ff4f7a"),
-		Mint = Th("#eef8f4", "#e0efe9", "#ffffff", "#cfe3da", "#17302a", "#5f7f75", "#c3dbd1", "#ffffff", "#18b98a", "#3fa7ff"),
-		Rose = Th("#fdf0f3", "#f7e1e7", "#ffffff", "#ecd0d8", "#35151f", "#8e6672", "#e6c8d0", "#ffffff", "#ff5c8a", "#ff9a6b"),
-		Mono = Th("#0e0e0f", "#141415", "#1b1b1d", "#2a2a2d", "#f1f1f3", "#8b8b92", "#35353a", "#0a0a0b", "#e6e6ea", "#a5a5ad"),
-		Crimson = Th("#12080a", "#1a0c0f", "#241114", "#3b1a20", "#fff0f1", "#b98c90", "#4a252b", "#0e0507", "#ff3b4e", "#ff8a3d"),
-	}
-	for n, t in pairs(d) do THEMES[n] = t end
-end)
-
-------------------------------------------------------------------
--- NEVE / PARTÍCULAS
-------------------------------------------------------------------
-PLX("snow", function()
-	local holder = new("Frame", {Name = "PlusSnow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 0, Visible = false, Parent = root})
-	local parts = {}
-	local GLY = {Snow = "❄", Star = "✦", Heart = "♥"}
-	local function mk()
-		local g = GLY[S.PShape]
-		local o
-		if g then
-			o = new("TextLabel", {BackgroundTransparency = 1, Text = g, Font = Enum.Font.GothamBold, TextColor3 = white, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), Parent = holder})
-		else
-			o = new("Frame", {BackgroundColor3 = white, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Parent = holder})
-			if S.PShape == "Dot" then new("UICorner", {CornerRadius = UDim.new(1, 0), Parent = o}) end
-		end
-		return {o = o, g = g ~= nil, x = math.random() * W, y = math.random() * H2, v = 0.6 + math.random() * 0.8, sf = 0.6 + math.random() * 0.9,
-			af = math.random() * 0.25, ph = math.random() * 6.28, ss = 0.5 + math.random() * 1.5, rs = (math.random() - 0.5) * 120}
-	end
-	function PL.snowRebuild()
-		for _, p in ipairs(parts) do pcall(function() p.o:Destroy() end) end
-		parts = {}
-		for _ = 1, S.PCount do parts[#parts + 1] = mk() end
-	end
-	function PL.snowCount()
-		while #parts < S.PCount do parts[#parts + 1] = mk() end
-		while #parts > S.PCount do local p = table.remove(parts); pcall(function() p.o:Destroy() end) end
-	end
-	if S.PSnow then PL.snowRebuild() end
-	U.onFrame(function(dt, t)
-		holder.Visible = S.PSnow and shown
-		holder.ZIndex = S.PFront and 60 or 0
-		if not holder.Visible then return end
-		local n = math.max(#parts, 1)
-		for i, p in ipairs(parts) do
-			p.y = p.y + S.PSpeed * p.v * dt
-			p.x = p.x + S.PWind * p.v * dt
-			if p.y > H2 + 12 then p.y = -12; p.x = math.random() * W end
-			if p.x > W + 12 then p.x = -12 elseif p.x < -12 then p.x = W + 12 end
-			local s = math.max(S.PSize * p.sf, 1)
-			local col = white
-			if S.PColor == "Accent" then col = T.acc elseif S.PColor == "Rainbow" then col = Color3.fromHSV((t * 0.15 + i / n) % 1, 0.55, 1) end
-			local tr = math.clamp(S.PAlpha / 100 + p.af, 0, 0.95)
-			p.o.Position = UDim2.fromOffset(p.x + math.sin(t * p.ss + p.ph) * S.PSway, p.y)
-			if p.g then
-				p.o.Size = UDim2.fromOffset(s * 3, s * 3); p.o.TextSize = s * 2.4; p.o.TextColor3 = col; p.o.TextTransparency = tr
-				p.o.Rotation = (p.o.Rotation + p.rs * dt) % 360
-			else
-				p.o.Size = UDim2.fromOffset(s, s); p.o.BackgroundColor3 = col; p.o.BackgroundTransparency = tr
-			end
-		end
-	end)
-end)
-
-------------------------------------------------------------------
--- HUD FLUTUANTE, TELA PRETA, DESEMPENHO ADAPTATIVO
-------------------------------------------------------------------
-PLX("hud", function()
-	local hud = new("Frame", {Size = UDim2.fromOffset(180, 64), Position = UDim2.new(0, 12, 0, 64), BackgroundColor3 = T.card, BackgroundTransparency = 0.2,
-		Visible = false, ZIndex = 80, Active = true, Parent = gui}, {corner(10)})
-	bind(hud, "BackgroundColor3", "card"); stroke(hud, "acc", 1)
-	local tx = txt({Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), Text = "", TextSize = 10, TextXAlignment = XL,
-		TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 81, Parent = hud}, true)
-	U.makeDrag(hud, hud)
-	U.loop(1, function()
-		hud.Visible = S.HUD
-		if not S.HUD then return end
-		local ping = 0
-		pcall(function() ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
-		local lv = U.gv("Level")
-		tx.Text = string.format("Lv %s  •  %d FPS  •  %dms\nBeli/h: %s\n%s %s", lv and U.fmt(lv) or "—", U.fps or 0, ping,
-			U.fmt(GM.rate("Beli")), P("Sessão|Session"), GM.clock(tick() - t0))
-	end)
-end)
-
-PLX("perf", function()
-	local f = new("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), Text = "", AutoButtonColor = false, Visible = false, ZIndex = 400, Parent = gui})
-	new("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = Enum.Font.Gotham, TextSize = 14, TextColor3 = Color3.fromRGB(80, 84, 110), ZIndex = 401,
-		Text = "Celest Plus  ✦  " .. P("economia ativa • toque 2x para voltar|power saving • tap twice to exit"), Parent = f})
-	function PL.setBlack(on)
-		f.Visible = on
-		pcall(function() RS:Set3dRenderingEnabled(not on) end)
-	end
-	local last = 0
-	f.MouseButton1Click:Connect(function()
-		if tick() - last < 0.6 then S.Black = false; PL.setBlack(false); U.syncAll() end
-		last = tick()
-	end)
-	U.onUnload[#U.onUnload + 1] = function() pcall(function() RS:Set3dRenderingEnabled(true) end) end
-
-	local born = tick()
-	U.loop(3, function()
-		if not S.Adaptive or tick() - born < 25 or not U.fps or U.fps <= 0 then return end
-		if U.fps < S.AdaptFPS and (S.Stars or S.Nebula or S.Runes or S.Shooting or S.PSnow or S.Constellation) then
-			S.Stars, S.Nebula, S.Runes, S.Shooting, S.PSnow, S.Constellation = false, false, false, false, false, false
-			U.syncAll()
-			U.toast("Desempenho|Performance", "FPS baixo: decorações desligadas.|Low FPS: decorations turned off.", 4)
-		end
-	end)
-
-	function PL.ultra()
-		pcall(function() settings().Rendering.QualityLevel = Enum.QualityLevel.Level01 end)
-		Lighting.GlobalShadows = false
-		local n = 0
-		for _, d in ipairs(workspace:GetDescendants()) do
-			n = n + 1
-			if n % 2500 == 0 then task.wait() end
-			if d:IsA("BasePart") then d.Material = Enum.Material.SmoothPlastic; d.CastShadow = false
-			elseif d:IsA("Decal") or d:IsA("Texture") then d.Transparency = 1
-			elseif d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") or d:IsA("Fire") or d:IsA("Sparkles") then d.Enabled = false end
-		end
-		U.toast("FPS", "Ultra desempenho aplicado.|Ultra performance applied.", 3)
-	end
-end)
-
-function PL.randomTheme()
-	local h, C = math.random(), Color3.fromHSV
-	THEMES.Random = {bg = C(h, 0.5, 0.08):ToHex(), side = C(h, 0.45, 0.11):ToHex(), card = C(h, 0.4, 0.15):ToHex(), line = C(h, 0.4, 0.25):ToHex(),
-		text = C(h, 0.06, 0.98):ToHex(), sub = C(h, 0.25, 0.7):ToHex(), off = C(h, 0.4, 0.3):ToHex(), dark = C(h, 0.6, 0.06):ToHex(),
-		acc = C(h, 0.6, 1):ToHex(), acc2 = C((h + 0.12) % 1, 0.6, 1):ToHex()}
-	S.UseCustom = false
-	setTheme("Random")
-end
-
-------------------------------------------------------------------
--- PÁGINA PLUS
-------------------------------------------------------------------
-PLX("page_plus", function()
-	pcall(function() ORD.plus = 17 end)
-	local sc = U.addPage("plus", "Plus", "✚")
-	U.section(sc, "Neve e partículas|Snow & particles")
-	local g = U.group(sc, "plus")
-	U.toggle(g, "Partículas ligadas|Particles on", "PSnow", function(v) if v then PL.snowRebuild() end end)
-	U.slider(g, "Quantidade|Amount", 0, 120, "PCount", function() PL.snowCount() end)
-	U.slider(g, "Tamanho|Size", 2, 16, "PSize")
-	U.slider(g, "Velocidade|Speed", 10, 300, "PSpeed")
-	U.slider(g, "Vento (lado)|Wind (sideways)", -120, 120, "PWind")
-	U.slider(g, "Balanço|Sway", 0, 50, "PSway")
-	U.slider(g, "Transparência|Transparency", 0, 90, "PAlpha", nil, "%")
-	U.dropdown(g, "Cor|Color", {{"White", "Branco|White"}, {"Accent", "Destaque|Accent"}, {"Rainbow", "Arco-íris|Rainbow"}}, "PColor")
-	U.dropdown(g, "Formato|Shape", {{"Dot", "Bolinha|Dot"}, {"Square", "Quadrado|Square"}, {"Snow", "Neve ❄|Snow ❄"}, {"Star", "Estrela ✦|Star ✦"}, {"Heart", "Coração ♥|Heart ♥"}}, "PShape", function() PL.snowRebuild() end)
-	U.toggle(g, "Na frente do conteúdo|In front of content", "PFront")
-	U.button(g, "Recriar partículas|Rebuild particles", function() PL.snowRebuild() end)
-
-	U.section(sc, "Temas extras|Extra themes")
-	local grid = new("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = ord(sc), Parent = sc},
-		{new("UIGridLayout", {CellSize = UDim2.fromOffset(98, 46), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder})})
-	local strokes = {}
-	for _, name in ipairs({"Sakura", "Neon", "Ocean", "Sunset", "Mint", "Rose", "Mono", "Crimson"}) do
-		local th = THEMES[name]
-		local b = new("TextButton", {BackgroundColor3 = H(th.bg), Text = "", AutoButtonColor = false, Parent = grid}, {corner(7)})
-		new("Frame", {Size = UDim2.new(1, -14, 0, 8), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = white, BorderSizePixel = 0, Parent = b},
-			{corner(4), new("UIGradient", {Color = ColorSequence.new(H(th.acc), H(th.acc2))})})
-		new("Frame", {Size = UDim2.new(1, -14, 0, 5), Position = UDim2.fromOffset(7, 19), BackgroundColor3 = H(th.card), BorderSizePixel = 0, Parent = b}, {corner(3)})
-		new("TextLabel", {Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 27), BackgroundTransparency = 1, Text = name, Font = Enum.Font.GothamBold, TextSize = 10, TextColor3 = H(th.text), Parent = b})
-		strokes[name] = new("UIStroke", {Color = H(th.acc), Thickness = 2, Enabled = (S.Theme == name), Parent = b})
-		b.MouseButton1Click:Connect(function()
-			U.sfx("click")
-			S.UseCustom = false
-			setTheme(name)
-			for n, s in pairs(strokes) do s.Enabled = (n == name) end
-		end)
-	end
-	g = U.group(sc, "plus")
-	U.button(g, "🎲 Tema aleatório|🎲 Random theme", function() PL.randomTheme() end, true)
-
-	U.section(sc, "Janelas e câmera|Widgets & camera")
-	g = U.group(sc, "plus")
-	U.toggle(g, "HUD flutuante (arraste para mover)|Floating HUD (drag to move)", "HUD")
-	U.toggle(g, "Zoom da câmera livre|Unlimited camera zoom", "ZoomFree", function(v) lp.CameraMaxZoomDistance = v and 5000 or 128 end)
-	U.input(g, "Observar jogador|Spectate player", "nome + Enter|name + Enter", function(t)
-		t = t:lower()
-		for _, pl in ipairs(Players:GetPlayers()) do
-			if pl ~= lp and pl.Character and (pl.Name:lower():find(t, 1, true) or pl.DisplayName:lower():find(t, 1, true)) then
-				local h = pl.Character:FindFirstChildOfClass("Humanoid")
-				if h then cam.CameraSubject = h; U.toast("Observar|Spectate", pl.DisplayName, 2) return end
-			end
-		end
-		U.toast("Observar|Spectate", "Jogador não encontrado.|Player not found.", 2)
-	end)
-	U.button(g, "Parar de observar|Stop spectating", function() local h = GM.hum() if h then cam.CameraSubject = h end end)
-	if S.ZoomFree then lp.CameraMaxZoomDistance = 5000 end
-
-	U.section(sc, "Desempenho|Performance")
-	g = U.group(sc, "plus")
-	U.toggle(g, "Modo adaptativo (desliga decorações se o FPS cair)|Adaptive mode (drops decorations on low FPS)", "Adaptive")
-	U.slider(g, "FPS mínimo|Minimum FPS", 10, 40, "AdaptFPS")
-	U.toggle(g, "Tela preta para farm AFK|Black screen for AFK farming", "Black", function(v) PL.setBlack(v) end)
-	U.button(g, "Ultra desempenho (menos lag)|Ultra performance (less lag)", function() PL.ultra() end)
-
-	U.section(sc, "Sobre o Plus|About Plus")
-	g = U.group(sc, "plus")
-	U.info(g, "Versão Plus|Plus version", function() return "1.0" end)
-	U.info(g, "Fast Attack", function() return S.FA and "ON" or "OFF" end)
-end)
-
-------------------------------------------------------------------
--- ATALHOS
-------------------------------------------------------------------
-PLX("page_keys", function()
-	pcall(function() ORD.keys = 15 end)
-	local sc = U.addPage("keys", "Atalhos|Hotkeys", "⌘")
-	local acts = {
-		{"Fast Attack", "KbFA", function() S.FA = not S.FA end},
-		{"Auto Level", "KbAutoLevel", function() S.AutoLevel = not S.AutoLevel end},
-		{"Auto Farm", "KbFarm", function() S.Farm = not S.Farm end},
-		{"Voar|Fly", "KbFly", function() S.Fly = not S.Fly end},
-		{"Noclip", "KbNoclip", function() S.Noclip = not S.Noclip end},
-		{"Tela preta|Black screen", "KbBlack", function() S.Black = not S.Black; PL.setBlack(S.Black) end},
-		{"Mostrar/ocultar hub|Show/hide hub", "KbHide", function() U.setShown(not shown) end},
-	}
-	U.section(sc, "Atalhos de teclado (PC)|Keyboard hotkeys (PC)")
-	local g = U.group(sc, "keys")
-	for _, a in ipairs(acts) do U.dropdown(g, a[1], PL.keys, a[2]) end
-	track(UIS.InputBegan:Connect(function(i, gp)
-		if gp then return end
-		local kn = i.KeyCode.Name
-		if kn == "Unknown" then return end
-		for _, a in ipairs(acts) do
-			if S[a[2]] ~= "None" and S[a[2]] == kn then
-				pcall(a[3])
-				U.syncAll()
-				U.toast("Atalho|Hotkey", a[1], 1.5)
-			end
-		end
-	end))
-end)
-
-------------------------------------------------------------------
--- DADOS: exportar, importar, perfis, auto-salvar
-------------------------------------------------------------------
-PLX("page_data", function()
-	pcall(function() ORD.data = 16 end)
-	local sc = U.addPage("data", "Dados+|Data+", "☰")
-	local function snapshot() return HS:JSONEncode(S) end
-	local function apply(json)
-		local d = HS:JSONDecode(json)
-		for k, v in pairs(d) do
-			if S[k] ~= nil and type(S[k]) == type(v) then S[k] = v end
-		end
-		setTheme(nil)
-		pcall(applyFont); pcall(U.applyGlass); pcall(U.applyLayout); pcall(U.refreshProfile)
-		if PL.snowRebuild then PL.snowRebuild() end
-		U.syncAll()
-	end
-	U.section(sc, "Exportar e importar|Export & import")
-	local g = U.group(sc, "data")
-	U.button(g, "Copiar configuração (JSON)|Copy settings (JSON)", function()
-		local ok = pcall(function() setclipboard(snapshot()) end)
-		U.toast("Dados|Data", ok and "Copiado!|Copied!" or "Seu executor não tem setclipboard.|Your executor has no setclipboard.", 3)
-	end, true)
-	U.button(g, "Importar da área de transferência|Import from clipboard", function()
-		local ok = pcall(function() apply(getclipboard()) end)
-		U.toast("Dados|Data", ok and "Importado!|Imported!" or "Não consegui ler a área de transferência.|Couldn't read the clipboard.", 3)
-	end)
-	U.toggle(g, "Salvar sozinho a cada 60s|Auto-save every 60s", "AutoSave")
-	U.loop(60, function()
-		if S.AutoSave then pcall(function() writefile(FILE, snapshot()) end) end
-	end)
-
-	U.section(sc, "Perfis (3 slots)|Profiles (3 slots)")
-	g = U.group(sc, "data")
-	for n = 1, 3 do
-		local file = "CelestHub_slot" .. n .. ".json"
-		U.rowItem(g, P("Perfil |Profile ") .. n, {
-			{t = "Salvar|Save", w = 56, cb = function()
-				local ok = pcall(function() writefile(file, snapshot()) end)
-				U.toast("Perfil|Profile", ok and ("Salvo no slot " .. n) or "Não foi possível salvar.|Couldn't save.", 2)
-			end},
-			{t = "Carregar|Load", primary = true, w = 62, cb = function()
-				local ok = pcall(function() apply(readfile(file)) end)
-				U.toast("Perfil|Profile", ok and ("Slot " .. n .. " carregado!") or "Slot vazio.|Empty slot.", 2)
-			end},
-		})
-	end
-
-	U.section(sc, "Resumo|Summary")
-	g = U.group(sc, "data")
-	U.button(g, "Enviar resumo da sessão ao webhook|Send session summary to webhook", function()
-		U.toast("Webhook", GM.webhook and "Enviando...|Sending...", 2)
-		GM.summary()
-	end)
-end)
-
-PLX("hello", function()
-	task.delay((S.IntroOn and S.IntroTime or 0) + 4, function()
-		pcall(U.toast, "Celest Plus", "Combate+, Rotas, Plus e Atalhos carregados ✦|Combat+, Routes, Plus and Hotkeys loaded ✦", 4)
-	end)
-end)
-]==]
-
-------------------------------------------------------------------
--- LOADER: baixa o Celest Hub, corrige o bug do RepS e anexa o Plus
-------------------------------------------------------------------
-local g = getgenv()
-if not g.CP1 then warn("Celest Hub Plus: execute a PARTE 1 primeiro.") return end
-local URL = "https://raw.githubusercontent.com/AppleHubScripts/Celest-Hub/refs/heads/main/Celest-Hub-By-Vtzin"
-local okGet, src = pcall(function() return game:HttpGet(URL) end)
-if not okGet or type(src) ~= "string" or #src < 2000 then
-	warn("Celest Hub Plus: não consegui baixar o Celest Hub → " .. tostring(src))
-	return
-end
-local function rep(s, a, b)
-	local i, j = s:find(a, 1, true)
-	if not i then return s end
-	return s:sub(1, i - 1) .. b .. s:sub(j + 1)
-end
-src = rep(src, 'game:GetService("RepS") or ', "")
-src = rep(src, 'local word = "CELEST HUB"', 'local word = "CELEST PLUS"')
-src = rep(src, 'Text = "CELEST HUB"', 'Text = "CELEST PLUS"')
-src = rep(src, 'function() return "1.0" end', 'function() return "Plus 1.0" end')
-src = src:gsub("%s+$", "")
-if src:sub(-6) == "return" then src = src:sub(1, -7) end
-local plus = g.CP1 .. "\n" .. PART2
-g.CP1 = nil
-local fn, err = loadstring(src .. "\n" .. plus)
-if not fn then
-	warn("Celest Hub Plus: erro ao montar o Plus (" .. tostring(err) .. "). Abrindo o Celest Hub sem o Plus.")
-	fn, err = loadstring(src)
-end
-if not fn then warn("Celest Hub Plus: erro no Celest Hub original → " .. tostring(err)) return end
-local ok, e = pcall(fn)
-if not ok then warn("Celest Hub Plus: erro ao executar → " .. tostring(e)) end
 --// ============================================================
 --// CELEST HUB PLUS · loader
 --// Baixa o Celest Hub, encaixa o Plus no final e executa tudo junto.
@@ -2415,9 +1813,1066 @@ if not ok or type(src) ~= "string" or #src < 1000 then
 	warn("[Celest Plus] Não consegui baixar o Celest Hub. Verifique a internet ou o link.")
 	return
 end
-local fn, err = loadstring(src .. "\n" .. PLUS)
+local fn, err = loadstring(src .. "\n" .. PLUS .. "\n" .. PLUS2)
 if not fn then
 	warn("[Celest Plus] Erro ao montar o script: " .. tostring(err))
 	return
 end
 fn()
+local PLUS2 = [==[
+-- ===== CELEST PLUS 2 =====
+if not (U and U.X and U.X.cnt and U.addPage and GM and groups and pages and launcher and lstar and orbitDot and fxLayer) then
+	warn("[Celest Plus 2] Cole o Plus 2 depois do Plus 1 (veja as instruções).")
+	return
+end
+U.run = U.run or function(f) local ok, e = pcall(f) if not ok then warn("[Celest Plus 2] " .. tostring(e)) end end
+
+U.defaults({
+	MapZoom = 3, MapFollow = true, MapLabels = true, MapPlayers = true, MapFruits = true, MapBosses = true, MapPins = true, MapRoute = true,
+	MiniOn = false, MiniSize = 130, MiniRange = 1200, MiniAlpha = 15,
+	RouteLoop = false, RouteDelay = 1, RouteRecDist = 60, RouteIslands = 6,
+	CompOn = false, CompTarget = "Fruit", CompAlpha = 20,
+	AlHp = false, AlHpPct = 30, AlFps = false, AlFpsMin = 20, AlPing = false, AlPingMax = 300, AlNear = false, AlNearDist = 150, AlFriends = true,
+	AlFruit = false, AlFruitDist = 400, AlSound = true,
+	GoalBeli = 0, GoalOn = false, Tasks = "", TasksDay = "",
+	ClickFx = "Sparks", LauncherSize = 52, LauncherAlpha = 5, LauncherOrbit = true, LauncherRound = true,
+	GenHue = 230, GenSat = 60, GenMode = "Escuro", SrvSort = "Fewest",
+})
+U.X2 = {}
+brandSub.Text = "Blox Fruits Edition • Plus 2"
+
+------------------------------------------------------------------
+-- A) DADOS COMPARTILHADOS (ilhas, jogadores, frutas, bosses)
+------------------------------------------------------------------
+U.run(function()
+	local X, S, X2 = U.X, U.S, U.X2
+	ORD.map, ORD.routes, ORD.server, ORD.alerts, ORD.session = 5.1, 5.2, 5.3, 8.5, 8.6
+	X2.route, X2.idx = {}, 0
+	X2.snap = {isl = {}, pl = {}, fr = {}, bo = {}}
+	function X2.myPos() local r = GM.root() return r and r.Position end
+	function X2.flat(a, b) local dx, dz = a.X - b.X, a.Z - b.Z return math.sqrt(dx * dx + dz * dz) end
+	local lastIsl = 0
+	function X2.refresh()
+		local sn = X2.snap
+		if tick() - lastIsl > 8 then
+			lastIsl = tick()
+			local isl = {}
+			local ok, f = pcall(function() return workspace._WorldOrigin.Locations end)
+			if ok and f then
+				for _, p in ipairs(f:GetChildren()) do
+					if p:IsA("BasePart") then isl[#isl + 1] = {name = (p.Name:gsub("|", "¦")), pos = p.Position} end
+				end
+			end
+			table.sort(isl, function(a, b) return a.name < b.name end)
+			sn.isl = isl
+		end
+		local pl = {}
+		for _, p in ipairs(Players:GetPlayers()) do
+			if p ~= lp then
+				local hr = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if hr then pl[#pl + 1] = {plr = p, pos = hr.Position} end
+			end
+		end
+		sn.pl = pl
+		local fr = {}
+		for _, v in ipairs(workspace:GetChildren()) do
+			if (v:IsA("Tool") or v:IsA("Model")) and v.Name:lower():find("fruit") then
+				local h = v:FindFirstChild("Handle")
+				if h then fr[#fr + 1] = {name = (v.Name:gsub("|", "¦")), pos = h.Position} end
+			end
+		end
+		sn.fr = fr
+		local bo = {}
+		local en = workspace:FindFirstChild("Enemies")
+		if en then
+			for _, m in ipairs(en:GetChildren()) do
+				local hr = m:FindFirstChild("HumanoidRootPart")
+				if GM.BossSet[m.Name] and hr then bo[#bo + 1] = {name = (m.Name:gsub("|", "¦")), pos = hr.Position} end
+			end
+		end
+		sn.bo = bo
+	end
+	U.loop(0.5, function() if shown or S.MiniOn or S.CompOn then X2.refresh() end end)
+	X2.refresh()
+end)
+
+------------------------------------------------------------------
+-- B) MAPA, MINI-MAPA E BÚSSOLA
+------------------------------------------------------------------
+U.run(function()
+	local X, S, T, X2 = U.X, U.S, U.T, U.X2
+	local new, bind, stroke, txt = U.new, U.bind, U.stroke, U.txt
+	X2.sel = nil
+	X2.view = {cx = 0, cz = 0}
+	local function kOf() return 0.012 * 1.6 ^ (S.MapZoom - 1) end
+
+	local function pool(mk)
+		local p = {items = {}, n = 0}
+		function p.begin() p.n = 0 end
+		function p.get()
+			p.n = p.n + 1
+			local o = p.items[p.n]
+			if not o then o = mk() p.items[p.n] = o end
+			o.Visible = true
+			return o
+		end
+		function p.finish() for i = p.n + 1, #p.items do p.items[i].Visible = false end end
+		return p
+	end
+
+	local function newMap(canvas, mini)
+		local m = {}
+		local function lab(glyph, size, z, left)
+			return new("TextLabel", {AnchorPoint = left and Vector2.new(0, 0.5) or Vector2.new(0.5, 0.5), Size = left and UDim2.fromOffset(130, 12) or UDim2.fromOffset(size * 2, size * 2),
+				BackgroundTransparency = 1, Text = glyph, TextSize = size, Font = Enum.Font.GothamBold,
+				TextXAlignment = left and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center, ZIndex = z, Visible = false, Parent = canvas})
+		end
+		local isl = pool(function() return lab("◆", mini and 8 or 9, 3, true) end)
+		local pls = pool(function() local l = lab("●", 9, 4) l.TextColor3 = Color3.fromRGB(255, 100, 110) return l end)
+		local frs = pool(function() return lab("🍎", 12, 5) end)
+		local bos = pool(function() return lab("👑", 12, 5) end)
+		local pin = pool(function() return lab("⚑", 11, 4) end)
+		local wps = pool(function()
+			local l = lab("1", 8, 6)
+			l.Size, l.BackgroundTransparency, l.TextColor3 = UDim2.fromOffset(14, 14), 0, Color3.fromRGB(10, 12, 24)
+			new("UICorner", {CornerRadius = UDim.new(0.5, 0), Parent = l})
+			return l
+		end)
+		local lns = pool(function()
+			return new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = 2, Visible = false, BackgroundTransparency = 0.35, Parent = canvas})
+		end)
+		local me = lab("▲", 13, 8)
+		me.Visible = true
+		local ring = new("Frame", {Size = UDim2.fromOffset(18, 18), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 7, Visible = false, Parent = canvas}, {U.corner(9)})
+		local rs = new("UIStroke", {Thickness = 2, Color = T.acc, Parent = ring})
+
+		function m.update(cx, cz, k, W, Hh)
+			local sn = X2.snap
+			local function pr(p) return W / 2 + (p.X - cx) * k, Hh / 2 + (p.Z - cz) * k end
+			local function vis(x, y) return x > -14 and y > -14 and x < W + 14 and y < Hh + 14 end
+			isl.begin()
+			for _, it in ipairs(sn.isl) do
+				local x, y = pr(it.pos)
+				if vis(x, y) then
+					local l = isl.get()
+					l.Position = UDim2.fromOffset(x - 4, y)
+					l.Text = (mini or not S.MapLabels) and "◆" or ("◆ " .. it.name)
+					l.TextColor3 = T.acc
+				end
+			end
+			isl.finish()
+			pls.begin()
+			if S.MapPlayers then for _, it in ipairs(sn.pl) do local x, y = pr(it.pos) if vis(x, y) then pls.get().Position = UDim2.fromOffset(x, y) end end end
+			pls.finish()
+			frs.begin()
+			if S.MapFruits then for _, it in ipairs(sn.fr) do local x, y = pr(it.pos) if vis(x, y) then frs.get().Position = UDim2.fromOffset(x, y) end end end
+			frs.finish()
+			bos.begin()
+			if S.MapBosses then for _, it in ipairs(sn.bo) do local x, y = pr(it.pos) if vis(x, y) then bos.get().Position = UDim2.fromOffset(x, y) end end end
+			bos.finish()
+			pin.begin()
+			if S.MapPins then
+				for _, v in pairs(S.Pos) do
+					if type(v) == "table" and v[1] and v[3] then
+						local x, y = pr(Vector3.new(v[1], 0, v[3]))
+						if vis(x, y) then local l = pin.get() l.Position = UDim2.fromOffset(x, y - 4) l.TextColor3 = T.acc2 end
+					end
+				end
+			end
+			pin.finish()
+			wps.begin() lns.begin()
+			local rt = X2.route
+			if S.MapRoute and #rt > 0 then
+				for i, p in ipairs(rt) do
+					local x, y = pr(Vector3.new(p[1], 0, p[3]))
+					if vis(x, y) then
+						local l = wps.get()
+						l.Position, l.Text, l.BackgroundColor3 = UDim2.fromOffset(x, y), tostring(i), T.acc2
+					end
+					if i > 1 then
+						local q = rt[i - 1]
+						local x0, y0 = pr(Vector3.new(q[1], 0, q[3]))
+						local dx, dy = x - x0, y - y0
+						local len = math.sqrt(dx * dx + dy * dy)
+						if len > 1 and len < 4000 then
+							local ln = lns.get()
+							ln.Size, ln.Position = UDim2.fromOffset(len, 2), UDim2.fromOffset((x + x0) / 2, (y + y0) / 2)
+							ln.Rotation, ln.BackgroundColor3 = math.deg(math.atan2(dy, dx)), T.acc2
+						end
+					end
+				end
+			end
+			wps.finish() lns.finish()
+			local r = GM.root()
+			if r then
+				local x, y = pr(r.Position)
+				me.Position = UDim2.fromOffset(x, y)
+				local lv = r.CFrame.LookVector
+				me.Rotation = math.deg(math.atan2(lv.X, -lv.Z))
+				me.TextColor3 = T.acc
+				me.Visible = true
+			else me.Visible = false end
+			local s = X2.sel
+			if s then
+				local x, y = pr(s.pos)
+				ring.Visible, ring.Position, rs.Color = vis(x, y), UDim2.fromOffset(x, y), T.acc
+			else ring.Visible = false end
+		end
+
+		function m.hit(px, py, cx, cz, k, W, Hh)
+			local sn = X2.snap
+			local best, bd = nil, 18
+			local function try(label, pos, kind, plr, off)
+				local x, y = W / 2 + (pos.X - cx) * k, Hh / 2 + (pos.Z - cz) * k
+				local d = math.sqrt((x - px) ^ 2 + (y - py) ^ 2)
+				if d < bd then bd, best = d, {label = label, pos = pos + (off or Vector3.zero), kind = kind, plr = plr} end
+			end
+			for _, it in ipairs(sn.isl) do try(it.name, it.pos, "island", nil, Vector3.new(0, 45, 0)) end
+			if S.MapPins then
+				for n, v in pairs(S.Pos) do
+					if type(v) == "table" and v[1] and v[3] then
+						local lbl = (("⚑ " .. n):gsub("|", ""))
+						try(lbl, Vector3.new(v[1], v[2] or 100, v[3]), "pin", nil, Vector3.new(0, 4, 0))
+					end
+				end
+			end
+			if S.MapFruits then for _, it in ipairs(sn.fr) do try("🍎 " .. it.name, it.pos, "fruit", nil, Vector3.new(0, 3, 0)) end end
+			if S.MapBosses then for _, it in ipairs(sn.bo) do try("👑 " .. it.name, it.pos, "boss", nil, Vector3.new(0, 25, 0)) end end
+			if S.MapPlayers then for _, it in ipairs(sn.pl) do try(it.plr.DisplayName, it.pos, "player", it.plr, Vector3.new(0, 4, 0)) end end
+			return best
+		end
+		return m
+	end
+
+	-- aba Mapa
+	local sc = U.addPage("map", "Mapa|Map", "◈")
+	U.section(sc, "Mapa do mar|Sea map", "Arraste para mover, use o zoom e toque num ponto para escolher um destino.|Drag to pan, use zoom and tap a point to pick a destination.")
+	local row = new("Frame", {Size = UDim2.new(1, 0, 0, 236), BackgroundTransparency = 0.15, BorderSizePixel = 0, ClipsDescendants = true, LayoutOrder = X.cnt(sc), Parent = sc}, {U.corner(8)})
+	bind(row, "BackgroundColor3", "bg")
+	stroke(row, "line", 1)
+	local canvas = new("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ClipsDescendants = true, Parent = row})
+	local northLbl = txt({Size = UDim2.fromOffset(20, 14), Position = UDim2.new(0.5, -10, 0, 3), Text = "N", TextSize = 10, ZIndex = 9, Parent = canvas}, true, "acc")
+	local scaleLbl = txt({Size = UDim2.fromOffset(150, 14), Position = UDim2.new(0, 6, 1, -16), Text = "", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9, Parent = canvas}, false, "sub")
+	local map = newMap(canvas, false)
+
+	local down, moved, start, startC = false, false, nil, nil
+	canvas.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			down, moved = true, false
+			start = Vector2.new(i.Position.X, i.Position.Y)
+			startC = {X2.view.cx, X2.view.cz}
+			sc.ScrollingEnabled = false
+		end
+	end)
+	track(UIS.InputChanged:Connect(function(i)
+		if down and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			local d = Vector2.new(i.Position.X, i.Position.Y) - start
+			if d.Magnitude > 6 then moved = true end
+			if moved then
+				local k, s = kOf(), math.max(uis.Scale, 0.1)
+				X2.view.cx, X2.view.cz = startC[1] - d.X / s / k, startC[2] - d.Y / s / k
+				S.MapFollow = false
+			end
+		end
+	end))
+	local function tap(pos)
+		local inset = GuiService:GetGuiInset()
+		local a, s = canvas.AbsolutePosition, math.max(uis.Scale, 0.1)
+		local px, py = (pos.X - a.X) / s, (pos.Y + inset.Y - a.Y) / s
+		local sz = canvas.AbsoluteSize / s
+		local sel = map.hit(px, py, X2.view.cx, X2.view.cz, kOf(), sz.X, sz.Y)
+		if not sel then
+			local wx = X2.view.cx + (px - sz.X / 2) / kOf()
+			local wz = X2.view.cz + (py - sz.Y / 2) / kOf()
+			local me = X2.myPos()
+			sel = {label = P("Ponto|Point") .. " " .. math.floor(wx) .. ", " .. math.floor(wz), pos = Vector3.new(wx, (me and me.Y or 100) + 50, wz), kind = "point"}
+		end
+		X2.sel = sel
+	end
+	track(UIS.InputEnded:Connect(function(i)
+		if down and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+			down = false
+			sc.ScrollingEnabled = true
+			if not moved then tap(i.Position) end
+		end
+	end))
+
+	local acc = 0
+	U.onFrame(function(dt)
+		if not (shown and pages.map and pages.map.wrap.Visible) then return end
+		acc = acc + dt
+		if acc < 0.04 then return end
+		acc = 0
+		local me = X2.myPos()
+		if S.MapFollow and me then X2.view.cx, X2.view.cz = me.X, me.Z end
+		local sz = canvas.AbsoluteSize / math.max(uis.Scale, 0.1)
+		map.update(X2.view.cx, X2.view.cz, kOf(), sz.X, sz.Y)
+		scaleLbl.Text = "≈ " .. U.fmt(100 / kOf()) .. " st / 100 px"
+	end)
+
+	local function travel(pos) GM.manual = true GM.goTo(CFrame.new(pos)) GM.manual = false end
+	local g = U.group(sc, "map")
+	U.info(g, "Selecionado|Selected", function() return X2.sel and X2.sel.label or "—" end)
+	U.info(g, "Distância|Distance", function()
+		local me = X2.myPos()
+		return (X2.sel and me) and (math.floor((X2.sel.pos - me).Magnitude) .. " st") or "—"
+	end)
+	U.button(g, "Ir até lá|Travel there", function()
+		if not X2.sel then toast("Mapa|Map", "Toque num ponto do mapa primeiro.|Tap a point on the map first.", 2.5) return end
+		travel(X2.sel.pos)
+	end, true)
+	U.button(g, "Adicionar à rota|Add to route", function()
+		if not X2.sel then return end
+		X2.addPoint(X2.sel.pos)
+		toast("Rota|Route", "Ponto adicionado.|Point added.", 2)
+	end)
+	U.button(g, "Bússola para cá|Compass here", function()
+		S.CompTarget, S.CompOn = "Selected", true
+		U.syncAll()
+	end)
+	U.button(g, "Salvar como pino|Save as pin", function()
+		if not X2.sel then return end
+		local name = (X2.sel.label:gsub("[|⚑🍎👑]", "")):match("^%s*(.-)%s*$"):sub(1, 18)
+		if name == "" then name = "Pin" end
+		S.Pos[name] = {math.floor(X2.sel.pos.X), math.floor(X2.sel.pos.Y), math.floor(X2.sel.pos.Z)}
+		if GM.refreshPos then GM.refreshPos() end
+		toast("Pino|Pin", name, 2)
+	end)
+	U.section(sc, "Visualização|View")
+	g = U.group(sc, "map")
+	U.slider(g, "Zoom", 1, 10, "MapZoom")
+	U.button(g, "Centralizar em mim|Center on me", function() S.MapFollow = true U.syncAll() end, true)
+	U.toggle(g, "Seguir você|Follow you", "MapFollow")
+	U.toggle(g, "Nomes das ilhas|Island names", "MapLabels")
+	U.toggle(g, "Jogadores|Players", "MapPlayers")
+	U.toggle(g, "Frutas|Fruits", "MapFruits")
+	U.toggle(g, "Bosses", "MapBosses")
+	U.toggle(g, "Pinos salvos|Saved pins", "MapPins")
+	U.toggle(g, "Rota|Route", "MapRoute")
+
+	-- mini-mapa
+	U.section(sc, "Mini-mapa|Mini-map", "Um mapa pequeno que fica na tela e segue você.|A small map that stays on screen and follows you.")
+	g = U.group(sc, "map")
+	U.toggle(g, "Mostrar mini-mapa|Show mini-map", "MiniOn")
+	U.slider(g, "Tamanho|Size", 90, 220, "MiniSize", nil, " px")
+	U.slider(g, "Alcance|Range", 300, 4000, "MiniRange", nil, " st")
+	U.slider(g, "Transparência|Transparency", 0, 80, "MiniAlpha", nil, "%")
+	local mini = new("Frame", {Name = "CelestMini", Size = UDim2.fromOffset(130, 130), Position = UDim2.new(1, -150, 0, 60), BackgroundTransparency = 0.15, BorderSizePixel = 0,
+		ClipsDescendants = true, ZIndex = 70, Visible = false, Parent = gui}, {U.corner(10)})
+	bind(mini, "BackgroundColor3", "bg")
+	stroke(mini, "acc", 1.5)
+	local mcan = new("Frame", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 71, Parent = mini})
+	local mm = newMap(mcan, true)
+	U.makeDrag(mini, mini)
+	local macc = 0
+	U.onFrame(function(dt)
+		mini.Visible = S.MiniOn and not (X.panic or false)
+		if not mini.Visible then return end
+		macc = macc + dt
+		if macc < 0.06 then return end
+		macc = 0
+		local me = X2.myPos()
+		mini.Size = UDim2.fromOffset(S.MiniSize, S.MiniSize)
+		mini.BackgroundTransparency = S.MiniAlpha / 100
+		if me then mm.update(me.X, me.Z, (S.MiniSize / 2) / S.MiniRange, S.MiniSize, S.MiniSize) end
+	end)
+
+	-- bússola
+	U.section(sc, "Bússola|Compass", "Uma seta que aponta para o alvo escolhido e mostra a distância.|An arrow that points to the chosen target and shows the distance.")
+	g = U.group(sc, "map")
+	U.toggle(g, "Mostrar bússola|Show compass", "CompOn")
+	U.dropdown(g, "Alvo|Target", {{"Fruit", "Fruta mais próxima|Nearest fruit"}, {"Boss", "Boss mais próximo|Nearest boss"}, {"Player", "Jogador mais próximo|Nearest player"},
+		{"Route", "Próximo ponto da rota|Next route point"}, {"Selected", "Ponto do mapa|Map point"}}, "CompTarget")
+	U.slider(g, "Transparência|Transparency", 0, 80, "CompAlpha", nil, "%")
+	local comp = new("Frame", {Name = "CelestCompass", Size = UDim2.fromOffset(170, 34), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 52),
+		BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 71, Visible = false, Parent = gui}, {U.corner(17)})
+	bind(comp, "BackgroundColor3", "bg")
+	stroke(comp, "acc", 1.2)
+	local arrow = txt({Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(6, 3), Text = "▲", TextSize = 18, ZIndex = 72, Parent = comp}, true, "acc")
+	local cinfo = txt({Size = UDim2.new(1, -42, 1, 0), Position = UDim2.fromOffset(38, 0), Text = "", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 72, Parent = comp}, true)
+	U.makeDrag(comp, comp)
+	local function near(list, me)
+		local b, bd
+		for _, it in ipairs(list) do
+			local d = X2.flat(it.pos, me)
+			if not bd or d < bd then b, bd = it, d end
+		end
+		return b
+	end
+	local function target(me)
+		local k, sn = S.CompTarget, X2.snap
+		if k == "Fruit" then local it = near(sn.fr, me) if it then return it.pos, "🍎 " .. it.name end
+		elseif k == "Boss" then local it = near(sn.bo, me) if it then return it.pos, "👑 " .. it.name end
+		elseif k == "Player" then local it = near(sn.pl, me) if it then return it.pos, it.plr.DisplayName end
+		elseif k == "Route" then
+			local p = X2.route[(X2.idx and X2.idx > 0) and X2.idx or 1]
+			if p then return Vector3.new(p[1], p[2], p[3]), P("Rota|Route") end
+		elseif k == "Selected" then if X2.sel then return X2.sel.pos, X2.sel.label end end
+	end
+	local cacc = 0
+	U.onFrame(function(dt)
+		comp.Visible = S.CompOn and not (X.panic or false)
+		if not comp.Visible then return end
+		cacc = cacc + dt
+		if cacc < 0.05 then return end
+		cacc = 0
+		comp.BackgroundTransparency = S.CompAlpha / 100
+		local me = X2.myPos()
+		if not me then return end
+		local pos, name = target(me)
+		if not pos then arrow.Visible, cinfo.Text = false, "—" return end
+		arrow.Visible = true
+		local rel = workspace.CurrentCamera.CFrame:VectorToObjectSpace(Vector3.new(pos.X - me.X, 0, pos.Z - me.Z))
+		arrow.Rotation = math.deg(math.atan2(rel.X, -rel.Z))
+		cinfo.Text = tostring(name):sub(1, 18) .. "  •  " .. math.floor(X2.flat(pos, me)) .. "m"
+	end)
+end)
+
+------------------------------------------------------------------
+-- C) ROTAS
+------------------------------------------------------------------
+U.run(function()
+	local X, S, X2 = U.X, U.S, U.X2
+	local RF = "CelestHub_routes.json"
+	local store = {cur = {}, saved = {}}
+	local function okpt(p) return type(p) == "table" and type(p[1]) == "number" and type(p[2]) == "number" and type(p[3]) == "number" end
+	local function sane(list)
+		local out = {}
+		if type(list) == "table" then for _, p in ipairs(list) do if okpt(p) and #out < 200 then out[#out + 1] = {p[1], p[2], p[3]} end end end
+		return out
+	end
+	pcall(function()
+		if isfile and isfile(RF) then
+			local d = HS:JSONDecode(readfile(RF))
+			if type(d) == "table" then
+				store.cur = sane(d.cur)
+				if type(d.saved) == "table" then for n, l in pairs(d.saved) do if type(n) == "string" then store.saved[n:sub(1, 20)] = sane(l) end end end
+			end
+		end
+	end)
+	X2.route = store.cur
+	local function persist() pcall(function() writefile(RF, HS:JSONEncode(store)) end) end
+	local function setRoute(list) store.cur = list X2.route = list persist() end
+	function X2.addPoint(v)
+		if #store.cur >= 200 then toast("Rota|Route", "Máximo de 200 pontos.|Maximum of 200 points.", 2.5) return end
+		table.insert(store.cur, {math.floor(v.X), math.floor(v.Y), math.floor(v.Z)})
+		persist()
+		if X2.renderWP then X2.renderWP() end
+	end
+	local function total()
+		local d = 0
+		for i = 2, #store.cur do
+			local a, b = store.cur[i - 1], store.cur[i]
+			d = d + (Vector3.new(a[1], a[2], a[3]) - Vector3.new(b[1], b[2], b[3])).Magnitude
+		end
+		return d
+	end
+	local function playRoute()
+		if X2.playing then return end
+		if #store.cur == 0 then toast("Rota|Route", "A rota está vazia.|The route is empty.", 2.5) return end
+		X2.playing, X2.stop = true, false
+		task.spawn(function()
+			repeat
+				for i = 1, #store.cur do
+					if X2.stop or not alive then break end
+					X2.idx = i
+					local p = store.cur[i]
+					GM.manual = true
+					GM.goTo(CFrame.new(p[1], p[2], p[3]))
+					GM.manual = false
+					if S.RouteDelay > 0 and not X2.stop then task.wait(S.RouteDelay) end
+				end
+			until X2.stop or not S.RouteLoop or not alive
+			X2.playing, X2.idx = false, 0
+			toast("Rota|Route", "Rota terminada.|Route finished.", 3)
+		end)
+	end
+	local function stopRoute() X2.stop = true GM.manual = false end
+
+	-- gravação do caminho
+	X2.rec = false
+	local lastRec
+	U.loop(0.5, function()
+		if not X2.rec then lastRec = nil return end
+		local me = X2.myPos()
+		if me and (not lastRec or (me - lastRec).Magnitude >= S.RouteRecDist) then lastRec = me X2.addPoint(me) end
+	end)
+
+	local sc = U.addPage("routes", "Rotas|Routes", "➜")
+	U.section(sc, "Rota atual|Current route", "Monte um caminho por pontos e deixe o hub viajar por ele. A rota aparece no Mapa.|Build a path from points and let the hub travel along it. The route shows on the Map.")
+	local g = U.group(sc, "routes")
+	U.info(g, "Pontos|Points", function() return tostring(#store.cur) end)
+	U.info(g, "Distância total|Total distance", function() return U.fmt(total()) .. " st" end)
+	U.info(g, "Estado|Status", function()
+		if X2.playing then return P("Viajando: ponto |Traveling: point ") .. X2.idx .. "/" .. #store.cur end
+		if X2.rec then return P("Gravando...|Recording...") end
+		return P("Parado|Idle")
+	end)
+	U.button(g, "+ Adicionar ponto aqui|+ Add point here", function()
+		local me = X2.myPos()
+		if me then X2.addPoint(me) end
+	end, true)
+	U.button(g, "Gravar caminho: ligar/desligar|Record path: on/off", function()
+		X2.rec = not X2.rec
+		toast("Rota|Route", X2.rec and "Gravando. Ande pelo mapa.|Recording. Walk around.", 2.5)
+	end)
+	U.slider(g, "Distância entre pontos gravados|Distance between recorded points", 20, 300, "RouteRecDist", nil, " st")
+	U.button(g, "▶ Iniciar rota|▶ Start route", playRoute, true)
+	U.button(g, "■ Parar rota|■ Stop route", stopRoute)
+	U.toggle(g, "Repetir em loop|Loop", "RouteLoop")
+	U.slider(g, "Pausa em cada ponto|Pause at each point", 0, 10, "RouteDelay", nil, " s")
+	U.button(g, "Reverter a rota|Reverse route", function()
+		local r = {}
+		for i = #store.cur, 1, -1 do r[#r + 1] = store.cur[i] end
+		setRoute(r) X2.renderWP()
+	end)
+	U.button(g, "Limpar a rota|Clear route", function() setRoute({}) X2.renderWP() end)
+
+	U.section(sc, "Rota pelas ilhas|Island route", "Cria uma rota passando pelas ilhas mais próximas, uma depois da outra.|Builds a route through the nearest islands, one after another.")
+	g = U.group(sc, "routes")
+	U.slider(g, "Quantidade de ilhas|Number of islands", 3, 12, "RouteIslands")
+	U.button(g, "Gerar rota de ilhas|Generate island route", function()
+		X2.refresh()
+		local me = X2.myPos()
+		local left = {}
+		for _, it in ipairs(X2.snap.isl) do left[#left + 1] = it end
+		if not me or #left == 0 then toast("Rota|Route", "Não achei ilhas.|No islands found.", 2.5) return end
+		local out, cur = {}, me
+		for _ = 1, math.min(S.RouteIslands, #left) do
+			local bi, bd
+			for i, it in ipairs(left) do
+				local d = X2.flat(it.pos, cur)
+				if not bd or d < bd then bi, bd = i, d end
+			end
+			local it = table.remove(left, bi)
+			out[#out + 1] = {math.floor(it.pos.X), math.floor(it.pos.Y + 45), math.floor(it.pos.Z)}
+			cur = it.pos
+		end
+		setRoute(out) X2.renderWP()
+		toast("Rota|Route", #out .. " " .. P("ilhas|islands"), 2.5)
+	end, true)
+
+	U.section(sc, "Pontos da rota|Route points")
+	local gw = U.group(sc, "routes")
+	X2.renderWP = function()
+		U.clearGroup(gw)
+		if #store.cur == 0 then U.para(gw, "Nenhum ponto ainda.|No points yet.") return end
+		for i, p in ipairs(store.cur) do
+			if i > 40 then U.para(gw, "…") break end
+			U.rowItem(gw, "#" .. i .. "   " .. p[1] .. ", " .. p[2] .. ", " .. p[3], {
+				{t = "Ir|Go", w = 38, primary = true, cb = function() GM.manual = true GM.goTo(CFrame.new(p[1], p[2], p[3])) GM.manual = false end},
+				{t = "✕", w = 30, cb = function() table.remove(store.cur, i) persist() X2.renderWP() end},
+			})
+		end
+	end
+	X2.renderWP()
+
+	U.section(sc, "Rotas salvas|Saved routes")
+	g = U.group(sc, "routes")
+	local gs = U.group(sc, "routes")
+	local renderSaved
+	renderSaved = function()
+		U.clearGroup(gs)
+		local names = {}
+		for n in pairs(store.saved) do names[#names + 1] = n end
+		table.sort(names)
+		if #names == 0 then U.para(gs, "Nenhuma rota salva.|No saved routes.") return end
+		for _, n in ipairs(names) do
+			U.rowItem(gs, n .. "  (" .. #store.saved[n] .. ")", {
+				{t = "Carregar|Load", w = 62, primary = true, cb = function()
+					local c = {}
+					for _, p in ipairs(store.saved[n]) do c[#c + 1] = {p[1], p[2], p[3]} end
+					setRoute(c) X2.renderWP()
+					toast("Rota|Route", n, 2)
+				end},
+				{t = "✕", w = 30, cb = function() store.saved[n] = nil persist() renderSaved() end},
+			})
+		end
+	end
+	U.input(g, "Salvar rota atual (Enter)|Save current route (Enter)", "nome da rota|route name", function(t)
+		t = (t:gsub("|", "")):sub(1, 20)
+		if t == "" or #store.cur == 0 then return end
+		local c = {}
+		for _, p in ipairs(store.cur) do c[#c + 1] = {p[1], p[2], p[3]} end
+		store.saved[t] = c
+		persist() renderSaved()
+		toast("Rota|Route", P("Salva: |Saved: ") .. t, 2.5)
+	end)
+	renderSaved()
+
+	U.section(sc, "Compartilhar|Share")
+	g = U.group(sc, "routes")
+	U.button(g, "Copiar código da rota|Copy route code", function()
+		local ok = pcall(function() setclipboard("CRT1:" .. HS:JSONEncode(store.cur)) end)
+		toast("Rota|Route", ok and "Código copiado!|Code copied!" or "Seu executor não copia.|Your executor can't copy.", 3)
+	end, true)
+	U.input(g, "Importar código (Enter)|Import code (Enter)", "CRT1:...", function(t)
+		t = (t:gsub("^%s*CRT1:", ""))
+		local ok, d = pcall(function() return HS:JSONDecode(t) end)
+		local list = ok and sane(d) or {}
+		if #list == 0 then toast("Rota|Route", "Código inválido.|Invalid code.", 3) return end
+		setRoute(list) X2.renderWP()
+		toast("Rota|Route", #list .. " " .. P("pontos importados|points imported"), 3)
+	end)
+end)
+
+------------------------------------------------------------------
+-- D) PAINEL DO SERVIDOR
+------------------------------------------------------------------
+U.run(function()
+	local X, S, X2 = U.X, U.S, U.X2
+	local function clean(s) return (tostring(s):gsub("|", "¦")) end
+	local sc = U.addPage("server", "Servidor|Server", "❒")
+	U.section(sc, "Este servidor|This server")
+	local g = U.group(sc, "server")
+	U.info(g, "Jogadores|Players", function() return #Players:GetPlayers() .. "/" .. Players.MaxPlayers end)
+	U.info(g, "Ping", function()
+		local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+		return ok and (math.floor(v) .. " ms") or "?"
+	end)
+	U.info(g, "Tempo ligado|Uptime", function() return GM.clock(workspace.DistributedGameTime) end)
+	U.info(g, "Mar|Sea", function() return tostring(GM.sea()) end)
+	U.info(g, "Mirage / Sea Beast", function() return ((GM.ev and GM.ev.mirage) and "✔" or "—") .. " / " .. ((GM.ev and GM.ev.sea) and "✔" or "—") end)
+	U.info(g, "Frutas no mapa|Fruits on map", function() return tostring(#X2.snap.fr) end)
+	U.info(g, "Bosses vivos|Live bosses", function() return tostring(#X2.snap.bo) end)
+	U.info(g, "Job ID", function() local j = game.JobId return j ~= "" and (j:sub(1, 8) .. "…") or "—" end)
+	U.button(g, "Copiar Job ID|Copy Job ID", function()
+		local ok = pcall(function() setclipboard(game.JobId) end)
+		toast("Servidor|Server", ok and "Copiado!|Copied!" or "Seu executor não copia.|Your executor can't copy.", 2)
+	end)
+	U.button(g, "Copiar link para entrar|Copy join link", function()
+		local ok = pcall(function() setclipboard("roblox://experiences/start?placeId=" .. game.PlaceId .. "&gameInstanceId=" .. game.JobId) end)
+		toast("Servidor|Server", ok and "Link copiado!|Link copied!" or "Seu executor não copia.|Your executor can't copy.", 2)
+	end)
+	U.input(g, "Entrar por Job ID (Enter)|Join by Job ID (Enter)", "cole o Job ID|paste the Job ID", function(t)
+		t = t:gsub("%s", "")
+		if #t < 8 then toast("Servidor|Server", "Job ID inválido.|Invalid Job ID.", 2.5) return end
+		pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, t, lp) end)
+	end)
+	U.button(g, "Reentrar neste servidor|Rejoin this server", function() TPS:TeleportToPlaceInstance(game.PlaceId, game.JobId, lp) end)
+
+	local function dist(p) local me = X2.myPos() return me and math.floor((p - me).Magnitude) or 0 end
+	local function showOnMap(label, pos, kind)
+		X2.sel = {label = label, pos = pos, kind = kind}
+		S.MapFollow = false
+		X2.view.cx, X2.view.cz = pos.X, pos.Z
+		U.showPage("map")
+	end
+	local function go(pos) GM.manual = true GM.goTo(CFrame.new(pos)) GM.manual = false end
+
+	U.section(sc, "Bosses vivos|Live bosses")
+	local gbb = U.group(sc, "server")
+	local gbo = U.group(sc, "server")
+	local function fillBosses()
+		U.clearGroup(gbo)
+		X2.refresh()
+		if #X2.snap.bo == 0 then U.para(gbo, "Nenhum boss vivo agora.|No live boss right now.") return end
+		for _, b in ipairs(X2.snap.bo) do
+			U.rowItem(gbo, "👑 " .. b.name .. "  •  " .. dist(b.pos) .. "m", {
+				{t = "Ir|Go", w = 38, primary = true, cb = function() go(b.pos + Vector3.new(0, 25, 0)) end},
+				{t = "Mapa|Map", w = 44, cb = function() showOnMap("👑 " .. b.name, b.pos + Vector3.new(0, 20, 0), "boss") end},
+			})
+		end
+	end
+	U.button(gbb, "Atualizar bosses|Refresh bosses", fillBosses, true)
+
+	U.section(sc, "Jogadores|Players")
+	local gpb = U.group(sc, "server")
+	local gpl = U.group(sc, "server")
+	local function fillPlayers()
+		U.clearGroup(gpl)
+		X2.refresh()
+		local me, list = X2.myPos(), {}
+		for _, it in ipairs(X2.snap.pl) do list[#list + 1] = {it = it, d = me and (it.pos - me).Magnitude or 0} end
+		table.sort(list, function(a, b) return a.d < b.d end)
+		if #list == 0 then U.para(gpl, "Ninguém no mapa agora.|Nobody on the map right now.") return end
+		for i, e in ipairs(list) do
+			if i > 30 then break end
+			local p = e.it.plr
+			local lv = ""
+			pcall(function() lv = "  •  Lv " .. U.fmt(p.Data.Level.Value) end)
+			U.rowItem(gpl, clean(p.DisplayName) .. lv .. "  •  " .. math.floor(e.d) .. "m", {
+				{t = "Ir|Go", w = 34, primary = true, cb = function() go(e.it.pos + Vector3.new(0, 4, 0)) end},
+				{t = "Ver|View", w = 38, cb = function()
+					local h = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+					if h then workspace.CurrentCamera.CameraSubject = h end
+				end},
+				{t = "Mapa|Map", w = 44, cb = function() showOnMap(p.DisplayName, e.it.pos + Vector3.new(0, 4, 0), "player") end},
+			})
+		end
+	end
+	U.button(gpb, "Atualizar jogadores|Refresh players", fillPlayers, true)
+	U.button(gpb, "Parar de observar|Stop spectating", function()
+		local h = GM.hum()
+		if h then workspace.CurrentCamera.CameraSubject = h end
+	end)
+	local wasVis = false
+	U.onFrame(function()
+		local v = shown and pages.server and pages.server.wrap.Visible or false
+		if v and not wasVis then task.spawn(function() fillBosses() fillPlayers() end) end
+		wasVis = v
+	end)
+	fillBosses() fillPlayers()
+
+	-- navegador de servidores
+	U.section(sc, "Trocar de servidor|Switch server", "Lista os servidores públicos e deixa você escolher para onde ir.|Lists public servers and lets you choose where to go.")
+	g = U.group(sc, "server")
+	U.dropdown(g, "Ordenar por|Sort by", {{"Fewest", "Menos cheios|Fewest players"}, {"Most", "Mais cheios|Most players"}, {"Ping", "Menor ping|Lowest ping"}, {"FPS", "Maior FPS|Highest FPS"}}, "SrvSort")
+	local gsb = U.group(sc, "server")
+	local gsl = U.group(sc, "server")
+	local function fetch()
+		local url = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+		local ok, data = pcall(function() return HS:JSONDecode(game:HttpGet(url)) end)
+		if not ok or type(data) ~= "table" or type(data.data) ~= "table" then return nil end
+		local out = {}
+		for _, s in ipairs(data.data) do
+			if s.id ~= game.JobId and type(s.playing) == "number" and type(s.maxPlayers) == "number" and s.playing < s.maxPlayers then out[#out + 1] = s end
+		end
+		local m = S.SrvSort
+		table.sort(out, function(a, b)
+			if m == "Most" then return a.playing > b.playing
+			elseif m == "Ping" then return (a.ping or 9999) < (b.ping or 9999)
+			elseif m == "FPS" then return (a.fps or 0) > (b.fps or 0) end
+			return a.playing < b.playing
+		end)
+		return out
+	end
+	local function join(s) pcall(function() TPS:TeleportToPlaceInstance(game.PlaceId, s.id, lp) end) end
+	local function fillServers()
+		U.clearGroup(gsl)
+		local list = fetch()
+		if not list then U.para(gsl, "Não consegui ler a lista (o executor pode bloquear).|Could not read the list (your executor may block it).") return end
+		if #list == 0 then U.para(gsl, "Nenhum servidor livre encontrado.|No free server found.") return end
+		for i, s in ipairs(list) do
+			if i > 12 then break end
+			U.rowItem(gsl, s.playing .. "/" .. s.maxPlayers .. "  •  " .. (s.ping and (math.floor(s.ping) .. " ms") or "? ms") .. "  •  " .. (s.fps and (math.floor(s.fps) .. " fps") or "? fps"),
+				{{t = "Entrar|Join", w = 54, primary = true, cb = function() join(s) end}})
+		end
+	end
+	U.button(gsb, "Buscar servidores|Find servers", fillServers, true)
+	U.button(gsb, "Entrar no melhor agora|Join the best now", function()
+		local list = fetch()
+		if list and list[1] then join(list[1]) else toast("Servidor|Server", "Nenhum servidor encontrado.|No server found.", 3) end
+	end)
+end)
+
+------------------------------------------------------------------
+-- E) ALERTAS INTELIGENTES
+------------------------------------------------------------------
+U.run(function()
+	local X, S, X2 = U.X, U.S, U.X2
+	local sc = U.addPage("alerts", "Alertas|Alerts", "⚠")
+	U.section(sc, "Alertas inteligentes|Smart alerts", "Avisa com notificação e som quando algo importante acontece. Se o webhook estiver ligado, também manda para o Discord.|Notifies with a toast and sound when something important happens. If the webhook is on, it also posts to Discord.")
+	local g = U.group(sc, "alerts")
+	U.toggle(g, "Som nos alertas|Alert sound", "AlSound")
+	U.toggle(g, "Vida baixa|Low health", "AlHp")
+	U.slider(g, "Avisar abaixo de|Warn below", 5, 80, "AlHpPct", nil, "%")
+	U.toggle(g, "FPS baixo|Low FPS", "AlFps")
+	U.slider(g, "FPS mínimo|Minimum FPS", 5, 50, "AlFpsMin")
+	U.toggle(g, "Ping alto|High ping", "AlPing")
+	U.slider(g, "Ping máximo|Maximum ping", 100, 800, "AlPingMax", nil, " ms")
+	U.toggle(g, "Jogador por perto|Player nearby", "AlNear")
+	U.slider(g, "Distância do jogador|Player distance", 30, 500, "AlNearDist", nil, " st")
+	U.toggle(g, "Ignorar amigos|Ignore friends", "AlFriends")
+	U.toggle(g, "Fruta por perto|Fruit nearby", "AlFruit")
+	U.slider(g, "Distância da fruta|Fruit distance", 50, 1500, "AlFruitDist", nil, " st")
+
+	local cd, fr = {}, {}
+	local function fire(key, title, msg)
+		if tick() - (cd[key] or 0) < 25 then return end
+		cd[key] = tick()
+		toast(title, msg, 5)
+		if S.AlSound then U.sfx("error") end
+		GM.webhook("⚠ " .. P(title), msg, 15158332)
+	end
+	local function isFriend(p)
+		if fr[p] == nil then
+			fr[p] = false
+			task.spawn(function()
+				local ok, v = pcall(function() return lp:IsFriendsWith(p.UserId) end)
+				fr[p] = ok and v or false
+			end)
+		end
+		return fr[p]
+	end
+	local lowF = 0
+	U.loop(1, function()
+		local h = GM.hum()
+		if S.AlHp and h and h.Health > 0 and h.Health / math.max(h.MaxHealth, 1) * 100 < S.AlHpPct then
+			fire("hp", "Vida baixa|Low health", math.floor(h.Health) .. " HP")
+		end
+		local f = U.fps or 60
+		if S.AlFps and f > 0 and f < S.AlFpsMin then lowF = lowF + 1 else lowF = 0 end
+		if lowF >= 3 then lowF = 0 fire("fps", "FPS baixo|Low FPS", f .. " FPS") end
+		if S.AlPing then
+			local ok, v = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+			if ok and v > S.AlPingMax then fire("ping", "Ping alto|High ping", math.floor(v) .. " ms") end
+		end
+		if S.AlNear or S.AlFruit then
+			X2.refresh()
+			local me = X2.myPos()
+			if me then
+				if S.AlNear then
+					for _, it in ipairs(X2.snap.pl) do
+						local d = (it.pos - me).Magnitude
+						if d < S.AlNearDist and not (S.AlFriends and isFriend(it.plr)) then
+							fire("near" .. it.plr.UserId, "Jogador por perto|Player nearby", it.plr.DisplayName .. "  •  " .. math.floor(d) .. "m")
+							break
+						end
+					end
+				end
+				if S.AlFruit then
+					for _, it in ipairs(X2.snap.fr) do
+						local d = (it.pos - me).Magnitude
+						if d < S.AlFruitDist then fire("fruit", "Fruta por perto|Fruit nearby", it.name .. "  •  " .. math.floor(d) .. "m") break end
+					end
+				end
+			end
+		end
+	end)
+end)
+
+------------------------------------------------------------------
+-- F) SESSÃO: estatísticas, meta de Beli e checklist
+------------------------------------------------------------------
+U.run(function()
+	local X, S, X2 = U.X, U.S, U.X2
+	X2.deaths, X2.dist, X2.fruitsSeen, X2.bossSeen = 0, 0, 0, 0
+	local function hookChar(c)
+		local h = c:WaitForChild("Humanoid", 10)
+		if h then h.Died:Connect(function() X2.deaths = X2.deaths + 1 end) end
+	end
+	if lp.Character then task.spawn(hookChar, lp.Character) end
+	track(lp.CharacterAdded:Connect(hookChar))
+	local lastP
+	U.loop(0.5, function()
+		local me = X2.myPos()
+		if me and lastP then X2.dist = X2.dist + (me - lastP).Magnitude end
+		lastP = me
+	end)
+	track(workspace.ChildAdded:Connect(function(c)
+		if c.Name:lower():find("fruit") then X2.fruitsSeen = X2.fruitsSeen + 1 end
+	end))
+	task.spawn(function()
+		local en = workspace:WaitForChild("Enemies", 30)
+		if en then track(en.ChildAdded:Connect(function(c) if GM.BossSet[c.Name] then X2.bossSeen = X2.bossSeen + 1 end end)) end
+	end)
+
+	local function parseNum(t)
+		t = tostring(t):lower():gsub("[%s,]", "")
+		local n, suf = t:match("^([%d%.]+)([kmb]?)$")
+		if not n then return nil end
+		if suf == "" then n = n:gsub("%.", "") end
+		n = tonumber(n)
+		if not n then return nil end
+		return n * (({k = 1e3, m = 1e6, b = 1e9})[suf] or 1)
+	end
+
+	local sc = U.addPage("session", "Sessão|Session", "◷")
+	U.section(sc, "Estatísticas da sessão|Session stats")
+	local g = U.group(sc, "session")
+	U.info(g, "Tempo|Time", function() return GM.clock(tick() - t0) end)
+	U.info(g, "Level ganho|Levels gained", function() return "+" .. U.fmt(GM.gain("Level")) end)
+	U.info(g, "Beli ganho|Beli gained", function() return "+" .. U.fmt(GM.gain("Beli")) end)
+	U.info(g, "Beli por hora|Beli per hour", function() return U.fmt(GM.rate("Beli")) end)
+	U.info(g, "Mortes|Deaths", function() return tostring(X2.deaths) end)
+	U.info(g, "Distância percorrida|Distance traveled", function() return U.fmt(X2.dist) .. " st" end)
+	U.info(g, "Frutas vistas|Fruits seen", function() return tostring(X2.fruitsSeen) end)
+	U.info(g, "Bosses vistos|Bosses seen", function() return tostring(X2.bossSeen) end)
+	U.button(g, "Enviar resumo (webhook)|Send summary (webhook)", function() GM.summary() toast("Resumo|Summary", "Enviado se o webhook estiver configurado.|Sent if the webhook is set.", 3) end, true)
+	U.button(g, "Zerar contadores|Reset counters", function() X2.deaths, X2.dist, X2.fruitsSeen, X2.bossSeen = 0, 0, 0, 0 end)
+
+	U.section(sc, "Meta de Beli|Beli goal", "Defina quanto Beli quer ter. Aceita 500k, 2m, 1.5b ou 1000000.|Set how much Beli you want. Accepts 500k, 2m, 1.5b or 1000000.")
+	g = U.group(sc, "session")
+	U.input(g, "Meta (Enter)|Goal (Enter)", "ex: 5m", function(t)
+		local n = parseNum(t)
+		if not n then toast("Meta|Goal", "Número inválido.|Invalid number.", 2.5) return end
+		S.GoalBeli, S.GoalOn = math.floor(n), true
+		U.syncAll()
+		toast("Meta|Goal", U.fmt(S.GoalBeli) .. " Beli", 2.5)
+	end)
+	U.toggle(g, "Acompanhar a meta|Track the goal", "GoalOn")
+	U.info(g, "Meta|Goal", function() return S.GoalBeli > 0 and U.fmt(S.GoalBeli) or "—" end)
+	U.info(g, "Progresso|Progress", function()
+		if S.GoalBeli <= 0 then return "—" end
+		return math.min(100, math.floor((U.gv("Beli") or 0) / S.GoalBeli * 100)) .. "%"
+	end)
+	U.info(g, "Tempo estimado|Estimated time", function()
+		if S.GoalBeli <= 0 then return "—" end
+		local b, rate = U.gv("Beli") or 0, GM.rate("Beli")
+		if b >= S.GoalBeli then return "✔" end
+		if rate <= 0 then return "—" end
+		return GM.clock((S.GoalBeli - b) / rate * 3600)
+	end)
+	local goalDone = false
+	U.loop(2, function()
+		if not S.GoalOn or S.GoalBeli <= 0 then goalDone = false return end
+		local b = U.gv("Beli") or 0
+		if b >= S.GoalBeli and not goalDone then
+			goalDone = true
+			toast("🎯 Meta batida!|🎯 Goal reached!", U.fmt(b) .. " Beli", 7)
+			U.sfx("success")
+			GM.webhook("🎯 " .. P("Meta de Beli batida|Beli goal reached"), U.fmt(b) .. " Beli", 5763719)
+		elseif b < S.GoalBeli then goalDone = false end
+	end)
+
+	-- checklist diário (zera todo dia)
+	U.section(sc, "Checklist diário|Daily checklist", "Suas tarefas do dia. As marcações zeram sozinhas todo dia.|Your daily tasks. Checks reset by themselves every day.")
+	g = U.group(sc, "session")
+	local gl = U.group(sc, "session")
+	local function tlist()
+		local t = {}
+		for line in tostring(S.Tasks):gmatch("[^\n]+") do
+			local f, tx = line:match("^([01]):(.*)$")
+			if f then t[#t + 1] = {done = f == "1", text = tx} end
+		end
+		return t
+	end
+	local function tsave(t)
+		local p = {}
+		for _, x in ipairs(t) do p[#p + 1] = (x.done and "1:" or "0:") .. x.text end
+		S.Tasks = table.concat(p, "\n")
+	end
+	local render
+	render = function()
+		U.clearGroup(gl)
+		local t = tlist()
+		if #t == 0 then U.para(gl, "Nenhuma tarefa. Adicione uma acima.|No tasks. Add one above.") return end
+		for i, x in ipairs(t) do
+			U.rowItem(gl, (x.done and "✔ " or "○ ") .. x.text, {
+				{t = x.done and "Desfazer|Undo" or "Feito|Done", w = 58, primary = not x.done, cb = function() t[i].done = not t[i].done tsave(t) render() end},
+				{t = "✕", w = 30, cb = function() table.remove(t, i) tsave(t) render() end},
+			})
+		end
+	end
+	U.input(g, "Nova tarefa (Enter)|New task (Enter)", "ex: pegar a fruta do dia|e.g. grab the daily fruit", function(txt)
+		txt = (txt:gsub("[|\n:]", " ")):sub(1, 40)
+		local t = tlist()
+		if #t >= 20 then toast("Checklist", "Máximo de 20 tarefas.|Maximum of 20 tasks.", 2.5) return end
+		t[#t + 1] = {done = false, text = txt}
+		tsave(t) render()
+	end)
+	U.info(g, "Feitas hoje|Done today", function()
+		local t, n = tlist(), 0
+		for _, x in ipairs(t) do if x.done then n = n + 1 end end
+		return n .. "/" .. #t
+	end)
+	U.loop(30, function()
+		local day = os.date("%j")
+		if S.TasksDay ~= day then
+			S.TasksDay = day
+			local t = tlist()
+			for _, x in ipairs(t) do x.done = false end
+			tsave(t) render()
+		end
+	end)
+	render()
+end)
+
+------------------------------------------------------------------
+-- G) EXTRAS: ações rápidas, gerador de paleta, efeitos de clique, botão flutuante
+------------------------------------------------------------------
+U.run(function()
+	local X, S, T, X2 = U.X, U.S, U.T, U.X2
+	local new = U.new
+
+	-- ações rápidas no Painel
+	local hp = pages.home and pages.home.sc
+	if hp then
+		U.section(hp, "Ações rápidas|Quick actions")
+		local g = U.group(hp, "home")
+		U.button(g, "Abrir o mapa|Open the map", function() U.showPage("map") end, true)
+		U.button(g, "Painel do servidor|Server panel", function() U.showPage("server") end)
+		U.button(g, "Minhas rotas|My routes", function() U.showPage("routes") end)
+		U.button(g, "Buscar uma função|Search a feature", function() U.showPage("search") end)
+		U.button(g, "Trocar de servidor agora|Switch server now", function()
+			if not GM.hop() then toast("Servidor|Server", "Nenhum servidor encontrado.|No server found.", 3) end
+		end)
+	end
+
+	-- gerador de paleta (na aba Estilo+)
+	local function gen()
+		local h, s = S.GenHue / 360, S.GenSat / 100
+		local h2 = (h + 0.12) % 1
+		local function hx(hh, ss, vv) return "#" .. Color3.fromHSV(hh, math.clamp(ss, 0, 1), math.clamp(vv, 0, 1)):ToHex() end
+		if S.GenMode == "Escuro" then
+			THEMES.Gerado = Th(hx(h, s * 0.6, 0.07), hx(h, s * 0.55, 0.10), hx(h, s * 0.5, 0.15), hx(h, s * 0.45, 0.26), hx(h, 0.05, 0.97), hx(h, s * 0.35, 0.72),
+				hx(h, s * 0.5, 0.34), hx(h, s * 0.6, 0.06), hx(h, s, 1), hx(h2, s * 0.8, 1))
+		else
+			THEMES.Gerado = Th(hx(h, s * 0.06, 0.98), hx(h, s * 0.12, 0.92), "#ffffff", hx(h, s * 0.2, 0.85), hx(h, 0.55, 0.18), hx(h, 0.25, 0.46),
+				hx(h, s * 0.2, 0.80), "#ffffff", hx(h, s, 0.88), hx(h2, s * 0.8, 0.90))
+		end
+	end
+	gen()
+	local st = pages.studio and pages.studio.sc
+	if st then
+		U.section(st, "Gerador de paleta|Palette generator", "Cria um tema inteiro a partir de uma cor base.|Builds a whole theme from a base color.")
+		local g = U.group(st, "studio")
+		U.slider(g, "Matiz (cor base)|Hue (base color)", 0, 360, "GenHue", gen, "°")
+		U.slider(g, "Saturação|Saturation", 10, 100, "GenSat", gen, "%")
+		U.dropdown(g, "Modo|Mode", {{"Escuro", "Escuro|Dark"}, {"Claro", "Claro|Light"}}, "GenMode", gen)
+		U.button(g, "Gerar e aplicar|Generate and apply", function() gen() S.UseCustom = false setTheme("Gerado") end, true)
+		U.button(g, "Paleta aleatória|Random palette", function()
+			S.GenHue, S.GenSat = math.random(0, 360), math.random(45, 95)
+			U.syncAll() gen() S.UseCustom = false setTheme("Gerado")
+		end)
+	end
+
+	-- efeitos de clique e botão flutuante (na aba Animações+)
+	local an = pages.anim and pages.anim.sc
+	if an then
+		U.section(an, "Efeito de clique|Click effect")
+		local g = U.group(an, "anim")
+		U.dropdown(g, "Efeito|Effect", {{"Sparks", "Faíscas|Sparks"}, {"Ripple", "Ondas|Ripples"}, {"Hearts", "Corações|Hearts"}, {"Confetti", "Confete|Confetti"}, {"None", "Nenhum|None"}}, "ClickFx",
+			function(v) S.ClickSparks = (v == "Sparks") end)
+	end
+	main.InputBegan:Connect(function(i)
+		local fx = S.ClickFx
+		if fx == "Sparks" or fx == "None" or S.ReducedMotion then return end
+		if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local inset = GuiService:GetGuiInset()
+		local x, y = i.Position.X + inset.X, i.Position.Y + inset.Y
+		if fx == "Ripple" then
+			local f = new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, ZIndex = 91, Parent = fxLayer}, {U.corner(100)})
+			local sk = new("UIStroke", {Thickness = 2.5, Color = T.acc, Parent = f})
+			U.tw(f, 0.7, {Size = UDim2.fromOffset(110, 110)}) U.tw(sk, 0.7, {Transparency = 1})
+			task.delay(0.8, function() pcall(function() f:Destroy() end) end)
+		elseif fx == "Hearts" then
+			for n = 1, 5 do
+				local l = new("TextLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + math.random(-14, 14), y), Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1,
+					Text = "♥", Font = Enum.Font.GothamBold, TextSize = 10 + math.random() * 8, TextColor3 = X.col((n % 2 == 0) and "Rosa" or "Tema", n / 5), ZIndex = 91, Parent = fxLayer})
+				U.tw(l, 0.9, {Position = UDim2.fromOffset(x + math.random(-24, 24), y - 40 - math.random() * 30), TextTransparency = 1}, Enum.EasingStyle.Quad)
+				task.delay(1, function() pcall(function() l:Destroy() end) end)
+			end
+		elseif fx == "Confetti" then
+			for n = 1, 10 do
+				local f = new("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(5, 7), BackgroundColor3 = Color3.fromHSV(math.random(), 0.7, 1),
+					BorderSizePixel = 0, Rotation = math.random(0, 180), ZIndex = 91, Parent = fxLayer})
+				U.tw(f, 0.9, {Position = UDim2.fromOffset(x + math.random(-50, 50), y + 20 + math.random() * 50), BackgroundTransparency = 1, Rotation = math.random(-300, 300)}, Enum.EasingStyle.Quad)
+				task.delay(1, function() pcall(function() f:Destroy() end) end)
+			end
+		end
+	end)
+
+	local lc = launcher:FindFirstChildOfClass("UICorner")
+	local ls = lstar:FindFirstChild("LS") or new("UIScale", {Name = "LS", Parent = lstar})
+	local function applyLauncher()
+		local s = S.LauncherSize
+		launcher.Size = UDim2.fromOffset(s, s)
+		ls.Scale = s / 52
+		launcher.BackgroundTransparency = S.LauncherAlpha / 100
+		orbitDot.Visible = S.LauncherOrbit
+		if lc then lc.CornerRadius = UDim.new(0, S.LauncherRound and s / 2 or 12) end
+	end
+	applyLauncher()
+	if an then
+		U.section(an, "Botão flutuante|Floating button")
+		local g = U.group(an, "anim")
+		U.slider(g, "Tamanho|Size", 36, 84, "LauncherSize", applyLauncher, " px")
+		U.slider(g, "Transparência|Transparency", 0, 80, "LauncherAlpha", applyLauncher, "%")
+		U.toggle(g, "Bolinha em órbita|Orbiting dot", "LauncherOrbit", applyLauncher)
+		U.toggle(g, "Formato redondo|Round shape", "LauncherRound", applyLauncher)
+	end
+end)
+]==]
