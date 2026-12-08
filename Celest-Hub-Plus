@@ -1,43 +1,85 @@
--- StarterGui LocalScript
+-- Nitry Hub Plus | StarterGui LocalScript
 local players = game:GetService("Players")
 local userInput = game:GetService("UserInputService")
 local tweenService = game:GetService("TweenService")
 local runService = game:GetService("RunService")
+local lighting = game:GetService("Lighting")
+local workspace = game:GetService("Workspace")
 
 local player = players.LocalPlayer
+local camera = workspace.CurrentCamera
 
-local THEME = {
-    bg = Color3.fromRGB(14, 14, 20),
-    sidebar = Color3.fromRGB(20, 20, 28),
-    card = Color3.fromRGB(26, 26, 36),
-    hover = Color3.fromRGB(38, 38, 52),
-    input = Color3.fromRGB(32, 32, 44),
-    accent = Color3.fromRGB(255, 190, 90),
-    accentDim = Color3.fromRGB(200, 140, 60),
-    text = Color3.fromRGB(240, 240, 248),
-    textDim = Color3.fromRGB(140, 140, 160),
-    green = Color3.fromRGB(95, 215, 140),
-    red = Color3.fromRGB(235, 90, 100),
-    stroke = Color3.fromRGB(60, 60, 80),
+--==================================================
+-- TEMAS
+--==================================================
+local THEMES = {
+    Nitry = {
+        bg = Color3.fromRGB(14, 14, 20), sidebar = Color3.fromRGB(20, 20, 28),
+        card = Color3.fromRGB(26, 26, 36), input = Color3.fromRGB(32, 32, 44),
+        hover = Color3.fromRGB(40, 40, 55), accent = Color3.fromRGB(255, 190, 90),
+        text = Color3.fromRGB(240, 240, 248), dim = Color3.fromRGB(140, 140, 160),
+        green = Color3.fromRGB(95, 215, 140), red = Color3.fromRGB(235, 90, 100),
+        stroke = Color3.fromRGB(60, 60, 80),
+    },
+    Midnight = {
+        bg = Color3.fromRGB(10, 12, 24), sidebar = Color3.fromRGB(15, 18, 34),
+        card = Color3.fromRGB(22, 26, 48), input = Color3.fromRGB(28, 33, 60),
+        hover = Color3.fromRGB(38, 45, 78), accent = Color3.fromRGB(120, 140, 255),
+        text = Color3.fromRGB(235, 238, 255), dim = Color3.fromRGB(130, 140, 180),
+        green = Color3.fromRGB(95, 215, 140), red = Color3.fromRGB(235, 90, 100),
+        stroke = Color3.fromRGB(55, 65, 110),
+    },
+    Blood = {
+        bg = Color3.fromRGB(20, 12, 14), sidebar = Color3.fromRGB(30, 16, 18),
+        card = Color3.fromRGB(40, 22, 25), input = Color3.fromRGB(50, 28, 32),
+        hover = Color3.fromRGB(66, 36, 40), accent = Color3.fromRGB(255, 80, 90),
+        text = Color3.fromRGB(250, 235, 235), dim = Color3.fromRGB(170, 130, 135),
+        green = Color3.fromRGB(95, 215, 140), red = Color3.fromRGB(255, 60, 70),
+        stroke = Color3.fromRGB(90, 45, 50),
+    },
+    Forest = {
+        bg = Color3.fromRGB(12, 18, 14), sidebar = Color3.fromRGB(17, 26, 20),
+        card = Color3.fromRGB(24, 36, 28), input = Color3.fromRGB(30, 45, 35),
+        hover = Color3.fromRGB(42, 60, 48), accent = Color3.fromRGB(110, 230, 150),
+        text = Color3.fromRGB(235, 248, 238), dim = Color3.fromRGB(135, 165, 145),
+        green = Color3.fromRGB(95, 215, 140), red = Color3.fromRGB(235, 90, 100),
+        stroke = Color3.fromRGB(50, 80, 60),
+    },
+    Aqua = {
+        bg = Color3.fromRGB(10, 18, 22), sidebar = Color3.fromRGB(14, 25, 31),
+        card = Color3.fromRGB(20, 35, 43), input = Color3.fromRGB(26, 44, 54),
+        hover = Color3.fromRGB(36, 60, 72), accent = Color3.fromRGB(80, 220, 235),
+        text = Color3.fromRGB(230, 246, 250), dim = Color3.fromRGB(130, 165, 175),
+        green = Color3.fromRGB(95, 215, 140), red = Color3.fromRGB(235, 90, 100),
+        stroke = Color3.fromRGB(45, 80, 92),
+    },
 }
 
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "JRNT_HUB"
-screenGui.ResetOnSpawn = false
-screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screenGui.Parent = player:WaitForChild("PlayerGui")
+local THEME = THEMES.Nitry
+local themeTransition = 0.35
 
--- helpers
+--==================================================
+-- ESTADO
+--==================================================
+local state = {
+    aimAssist = false, aimSmoothing = 35, aimPart = "Head", aimKey = Enum.KeyCode.E,
+    esp = false, tracers = false, nametags = false, espColor = Color3.fromRGB(120, 140, 255),
+    autoFarm = false, farmMode = "Nearest", farmDelay = 250,
+    antiAfk = false, fpsBoost = false, fogRemoved = false,
+}
+
+--==================================================
+-- HELPERS
+--==================================================
 local function corner(inst, r)
     local c = Instance.new("UICorner")
     c.CornerRadius = UDim.new(0, r or 8)
     c.Parent = inst
-    return c
 end
 
-local function stroke(inst, color, transparency)
+local function stroke(inst, transparency)
     local s = Instance.new("UIStroke")
-    s.Color = color or THEME.stroke
+    s.Color = THEME.stroke
     s.Thickness = 1
     s.Transparency = transparency or 0.4
     s.Parent = inst
@@ -50,44 +92,44 @@ local function tween(inst, props, t, style, dir)
     return tw
 end
 
-local function hoverFx(btn, base)
-    btn.MouseEnter:Connect(function() tween(btn, { BackgroundColor3 = THEME.hover }) end)
-    btn.MouseLeave:Connect(function() tween(btn, { BackgroundColor3 = base }) end)
-end
+local allStrokes, allAccents, allBgs = {}, {}, {}
+local function trackAccent(inst) table.insert(allAccents, inst) end
+local function trackBg(inst) table.insert(allBgs, inst) end
+local function trackStroke(inst) table.insert(allStrokes, inst) end
 
--- notification system
+--==================================================
+-- NOTIFICAÇÕES
+--==================================================
 local notifHolder = Instance.new("Frame")
-notifHolder.Size = UDim2.fromOffset(260, 400)
-notifHolder.Position = UDim2.new(1, -275, 1, -415)
+notifHolder.Size = UDim2.fromOffset(270, 400)
+notifHolder.Position = UDim2.new(1, -285, 1, -415)
 notifHolder.BackgroundTransparency = 1
-notifHolder.ZIndex = 50
-notifHolder.Parent = screenGui
+notifHolder.ZIndex = 60
+notifHolder.Parent = nil -- parented after gui creation
 
-local notifLayout = Instance.new("UIListLayout")
-notifLayout.Padding = UDim.new(0, 8)
-notifLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-notifLayout.SortOrder = Enum.SortOrder.LayoutOrder
-notifLayout.Parent = notifHolder
+local nl = Instance.new("UIListLayout")
+nl.Padding = UDim.new(0, 8)
+nl.VerticalAlignment = Enum.VerticalAlignment.Bottom
+nl.Parent = notifHolder
 
-local notifOrder = 0
-local function notify(title, message, kind)
-    notifOrder += 1
+local notifCount = 0
+local function notify(title, msg, kind)
+    notifCount += 1
     local color = kind == "success" and THEME.green or kind == "error" and THEME.red or THEME.accent
-
     local n = Instance.new("Frame")
     n.Size = UDim2.new(1, 0, 0, 66)
     n.BackgroundColor3 = THEME.card
-    n.LayoutOrder = notifOrder
-    n.ZIndex = 50
+    n.ZIndex = 60
     n.Parent = notifHolder
     corner(n, 10)
-    stroke(n)
+    local s = stroke(n)
+    trackStroke(s)
 
     local bar = Instance.new("Frame")
     bar.Size = UDim2.new(0, 4, 1, -16)
     bar.Position = UDim2.fromOffset(8, 8)
     bar.BackgroundColor3 = color
-    bar.ZIndex = 51
+    bar.ZIndex = 61
     bar.Parent = n
     corner(bar, 2)
 
@@ -100,111 +142,198 @@ local function notify(title, message, kind)
     nt.Font = Enum.Font.GothamBold
     nt.TextSize = 13
     nt.TextXAlignment = Enum.TextXAlignment.Left
-    nt.ZIndex = 51
+    nt.ZIndex = 61
     nt.Parent = n
 
     local nm = Instance.new("TextLabel")
-    nm.Size = UDim2.new(1, -30, 0, 34)
+    nm.Size = UDim2.new(1, -30, 0, 32)
     nm.Position = UDim2.fromOffset(22, 28)
     nm.BackgroundTransparency = 1
-    nm.Text = message
-    nm.TextColor3 = THEME.textDim
+    nm.Text = msg
+    nm.TextColor3 = THEME.dim
     nm.Font = Enum.Font.Gotham
     nm.TextSize = 11
     nm.TextXAlignment = Enum.TextXAlignment.Left
     nm.TextYAlignment = Enum.TextYAlignment.Top
     nm.TextWrapped = true
-    nm.ZIndex = 51
+    nm.ZIndex = 61
     nm.Parent = n
 
-    n.Position = UDim2.new(1, 280, 0, 0)
+    n.Position = UDim2.new(1, 290, 0, 0)
     tween(n, { Position = UDim2.new(0, 0, 0, 0) }, 0.35, Enum.EasingStyle.Quint)
     task.delay(4, function()
-        local out = tween(n, { Position = UDim2.new(1, 280, 0, 0) }, 0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-        out.Completed:Once(function() n:Destroy() end)
+        tween(n, { Position = UDim2.new(1, 290, 0, 0) }, 0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In).Completed:Once(function()
+            n:Destroy()
+        end)
     end)
 end
 
--- main window
+--==================================================
+-- GUI BASE
+--==================================================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "NitryHubPlus"
+screenGui.ResetOnSpawn = false
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.Parent = player:WaitForChild("PlayerGui")
+notifHolder.Parent = screenGui
+
 local main = Instance.new("Frame")
-main.Name = "Hub"
-main.Size = UDim2.fromOffset(680, 440)
-main.Position = UDim2.new(0.5, -340, 0.5, -220)
+main.Size = UDim2.fromOffset(700, 460)
+main.Position = UDim2.new(0.5, -350, 0.5, -230)
 main.BackgroundColor3 = THEME.bg
 main.BorderSizePixel = 0
 main.ClipsDescendants = true
 main.Active = true
+main.Visible = false
 main.ZIndex = 2
 main.Parent = screenGui
 corner(main, 14)
-stroke(main, THEME.stroke, 0.2)
+trackBg(main)
+local mainStroke = stroke(main, 0.2)
+trackStroke(mainStroke)
 
--- sidebar
+--==================================================
+-- INTRO
+--==================================================
+local function playIntro()
+    local intro = Instance.new("Frame")
+    intro.Size = UDim2.new(1, 0, 1, 0)
+    intro.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+    intro.ZIndex = 100
+    intro.Parent = screenGui
+
+    local logo = Instance.new("TextLabel")
+    logo.Size = UDim2.new(1, 0, 0, 50)
+    logo.Position = UDim2.new(0, 0, 0.42, -25)
+    logo.BackgroundTransparency = 1
+    logo.Text = "NITRY HUB"
+    logo.TextColor3 = THEME.accent
+    logo.Font = Enum.Font.GothamBlack
+    logo.TextSize = 44
+    logo.TextTransparency = 1
+    logo.ZIndex = 101
+    logo.Parent = intro
+
+    local plus = Instance.new("TextLabel")
+    plus.Size = UDim2.new(1, 0, 0, 30)
+    plus.Position = UDim2.new(0, 0, 0.42, 25)
+    plus.BackgroundTransparency = 1
+    plus.Text = "P L U S"
+    plus.TextColor3 = THEME.text
+    plus.Font = Enum.Font.GothamBold
+    plus.TextSize = 16
+    plus.TextTransparency = 1
+    plus.ZIndex = 101
+    plus.Parent = intro
+
+    local loadBar = Instance.new("Frame")
+    loadBar.Size = UDim2.new(0, 0, 0, 3)
+    loadBar.Position = UDim2.new(0.5, -80, 0.42, 70)
+    loadBar.BackgroundColor3 = THEME.accent
+    loadBar.BorderSizePixel = 0
+    loadBar.ZIndex = 101
+    loadBar.Parent = intro
+    corner(loadBar, 2)
+
+    local versions = Instance.new("TextLabel")
+    versions.Size = UDim2.new(1, 0, 0, 16)
+    versions.Position = UDim2.new(0, 0, 0.42, 84)
+    versions.BackgroundTransparency = 1
+    versions.Text = "v3.0 | carregando sistemas..."
+    versions.TextColor3 = THEME.dim
+    versions.Font = Enum.Font.Gotham
+    versions.TextSize = 11
+    versions.TextTransparency = 1
+    versions.ZIndex = 101
+    versions.Parent = intro
+
+    -- sequência da intro
+    task.wait(0.3)
+    tween(logo, { TextTransparency = 0 }, 0.5, Enum.EasingStyle.Quint)
+    tween(plus, { TextTransparency = 0 }, 0.5, Enum.EasingStyle.Quint)
+    tween(versions, { TextTransparency = 0.3 }, 0.5)
+    tween(loadBar, { Size = UDim2.new(0, 160, 0, 3) }, 1.4, Enum.EasingStyle.Quad)
+    task.wait(1.6)
+    tween(loadBar, { BackgroundColor3 = THEME.green }, 0.2)
+    task.wait(0.3)
+    tween(logo, { TextTransparency = 1 }, 0.4)
+    tween(plus, { TextTransparency = 1 }, 0.4)
+    tween(versions, { TextTransparency = 1 }, 0.4)
+    tween(loadBar, { BackgroundTransparency = 1 }, 0.4)
+    tween(intro, { BackgroundTransparency = 1 }, 0.5).Completed:Once(function()
+        intro:Destroy()
+    end)
+    task.wait(0.3)
+
+    -- abre o hub
+    main.Visible = true
+    main.Size = UDim2.fromOffset(700, 0)
+    tween(main, { Size = UDim2.fromOffset(700, 460) }, 0.4, Enum.EasingStyle.Quint)
+    notify("Nitry Hub Plus", "bem-vindo, " .. player.Name .. "! pressione right control para alternar.", "success")
+end
+
+--==================================================
+-- SIDEBAR
+--==================================================
 local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 180, 1, 0)
+sidebar.Size = UDim2.new(0, 185, 1, 0)
 sidebar.BackgroundColor3 = THEME.sidebar
 sidebar.BorderSizePixel = 0
 sidebar.ZIndex = 3
 sidebar.Parent = main
+trackBg(sidebar)
 
-local sideGrad = Instance.new("UIGradient")
-sideGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(210, 210, 235)),
-})
-sideGrad.Rotation = 90
-sideGrad.Parent = sidebar
-
--- brand
 local brand = Instance.new("Frame")
 brand.Size = UDim2.new(1, 0, 0, 62)
 brand.BackgroundTransparency = 1
 brand.ZIndex = 4
 brand.Parent = sidebar
 
-local logo = Instance.new("Frame")
-logo.Size = UDim2.fromOffset(30, 30)
-logo.Position = UDim2.fromOffset(16, 16)
-logo.BackgroundColor3 = THEME.accent
-logo.ZIndex = 5
-logo.Parent = brand
-corner(logo, 8)
+local logoFrame = Instance.new("Frame")
+logoFrame.Size = UDim2.fromOffset(30, 30)
+logoFrame.Position = UDim2.fromOffset(16, 16)
+logoFrame.BackgroundColor3 = THEME.accent
+logoFrame.ZIndex = 5
+logoFrame.Parent = brand
+corner(logoFrame, 8)
+trackAccent(logoFrame)
 
 local logoLabel = Instance.new("TextLabel")
 logoLabel.Size = UDim2.new(1, 0, 1, 0)
 logoLabel.BackgroundTransparency = 1
-logoLabel.Text = "J"
-logoLabel.TextColor3 = Color3.fromRGB(30, 25, 10)
+logoLabel.Text = "N"
+logoLabel.TextColor3 = Color3.fromRGB(25, 20, 10)
 logoLabel.Font = Enum.Font.GothamBlack
 logoLabel.TextSize = 17
 logoLabel.ZIndex = 6
-logoLabel.Parent = logo
+logoLabel.Parent = logoFrame
 
 local brandName = Instance.new("TextLabel")
 brandName.Position = UDim2.fromOffset(54, 14)
 brandName.Size = UDim2.new(1, -60, 0, 18)
 brandName.BackgroundTransparency = 1
-brandName.Text = "JRNT HUB"
+brandName.Text = "NITRY HUB"
 brandName.TextColor3 = THEME.text
 brandName.Font = Enum.Font.GothamBold
 brandName.TextSize = 14
 brandName.TextXAlignment = Enum.TextXAlignment.Left
 brandName.ZIndex = 5
 brandName.Parent = brand
+trackAccent(brandName)
 
 local brandSub = Instance.new("TextLabel")
 brandSub.Position = UDim2.fromOffset(54, 32)
 brandSub.Size = UDim2.new(1, -60, 0, 14)
 brandSub.BackgroundTransparency = 1
-brandSub.Text = "premium version"
-brandSub.TextColor3 = THEME.accent
+brandSub.Text = "plus version"
+brandSub.TextColor3 = THEME.dim
 brandSub.Font = Enum.Font.Gotham
 brandSub.TextSize = 10
 brandSub.TextXAlignment = Enum.TextXAlignment.Left
 brandSub.ZIndex = 5
 brandSub.Parent = brand
 
--- nav
 local navHolder = Instance.new("Frame")
 navHolder.Size = UDim2.new(1, 0, 1, -62)
 navHolder.Position = UDim2.fromOffset(0, 62)
@@ -216,9 +345,7 @@ local navLayout = Instance.new("UIListLayout")
 navLayout.Padding = UDim.new(0, 2)
 navLayout.Parent = navHolder
 
-local pages = {}
-local navButtons = {}
-local currentPage
+local pages, navButtons, currentPage = {}, {}, nil
 
 local function makeNav(name, icon)
     local btn = Instance.new("TextButton")
@@ -230,6 +357,7 @@ local function makeNav(name, icon)
     btn.ZIndex = 5
     btn.Parent = navHolder
     corner(btn, 8)
+    trackBg(btn)
 
     local ic = Instance.new("TextLabel")
     ic.Size = UDim2.fromOffset(34, 34)
@@ -237,7 +365,7 @@ local function makeNav(name, icon)
     ic.Text = icon
     ic.TextSize = 15
     ic.Font = Enum.Font.GothamBold
-    ic.TextColor3 = THEME.textDim
+    ic.TextColor3 = THEME.dim
     ic.ZIndex = 6
     ic.Parent = btn
 
@@ -246,21 +374,22 @@ local function makeNav(name, icon)
     lbl.Position = UDim2.fromOffset(38, 0)
     lbl.BackgroundTransparency = 1
     lbl.Text = name
-    lbl.TextColor3 = THEME.textDim
+    lbl.TextColor3 = THEME.dim
     lbl.Font = Enum.Font.GothamSemibold
     lbl.TextSize = 13
     lbl.TextXAlignment = Enum.TextXAlignment.Left
     lbl.ZIndex = 6
     lbl.Parent = btn
 
-    local indicator = Instance.new("Frame")
-    indicator.Size = UDim2.new(0, 3, 0, 18)
-    indicator.Position = UDim2.fromOffset(0, 8)
-    indicator.BackgroundColor3 = THEME.accent
-    indicator.BackgroundTransparency = 1
-    indicator.ZIndex = 6
-    indicator.Parent = btn
-    corner(indicator, 2)
+    local ind = Instance.new("Frame")
+    ind.Size = UDim2.new(0, 3, 0, 18)
+    ind.Position = UDim2.fromOffset(0, 8)
+    ind.BackgroundColor3 = THEME.accent
+    ind.BackgroundTransparency = 1
+    ind.ZIndex = 6
+    ind.Parent = btn
+    corner(ind, 2)
+    trackAccent(ind)
 
     local page = Instance.new("ScrollingFrame")
     page.Size = UDim2.new(1, -20, 1, -20)
@@ -279,72 +408,56 @@ local function makeNav(name, icon)
     pl.Padding = UDim.new(0, 10)
     pl.Parent = page
 
-    local entry = { btn = btn, page = page, label = lbl, indicator = indicator, icon = ic }
-    navButtons[name] = entry
+    navButtons[name] = { btn = btn, page = page, label = lbl, icon = ic, ind = ind }
     pages[name] = page
 
     btn.MouseButton1Click:Connect(function()
         if currentPage == name then return end
+        local prevPage = currentPage and pages[currentPage]
         currentPage = name
+        pageTitle.Text = name
         for n, e in pairs(navButtons) do
             local sel = n == name
-            tween(e.btn, { BackgroundColor3 = sel and THEME.hover or THEME.sidebar }, 0.15)
-            tween(e.label, { TextColor3 = sel and THEME.text or THEME.textDim }, 0.15)
-            tween(e.icon, { TextColor3 = sel and THEME.accent or THEME.textDim }, 0.15)
-            tween(e.indicator, { BackgroundTransparency = sel and 0 or 1 }, 0.15)
+            tween(e.btn, { BackgroundColor3 = sel and THEME.hover or THEME.sidebar })
+            tween(e.label, { TextColor3 = sel and THEME.text or THEME.dim })
+            tween(e.icon, { TextColor3 = sel and THEME.accent or THEME.dim })
+            tween(e.ind, { BackgroundTransparency = sel and 0 or 1 })
         end
-        for n, p in pairs(pages) do p.Visible = n == name end
-        -- page fade in
-        for _, child in ipairs(page:GetChildren()) do
-            if child:IsA("Frame") then
-                child.BackgroundTransparency = child:IsA("Frame") and (child.Name == "Card" and 0 or child.BackgroundTransparency) or child.BackgroundTransparency
+        -- transição entre páginas (fade)
+        if prevPage then
+            prevPage.Visible = false
+        end
+        page.Visible = true
+        page.GroupTransparency = 1
+        -- fade manual nos filhos
+        for _, child in ipairs(page:GetDescendants()) do
+            if child:IsA("Frame") and child.BackgroundTransparency < 1 then
+                local target = child.BackgroundTransparency
+                child.BackgroundTransparency = 1
+                tween(child, { BackgroundTransparency = target }, 0.25)
+            elseif child:IsA("TextLabel") or child:IsA("TextButton") then
+                local tt = child.TextTransparency
+                if tt < 1 then
+                    child.TextTransparency = 1
+                    tween(child, { TextTransparency = tt }, 0.25)
+                end
             end
         end
-        notify("Navigation", "switched to " .. name, nil)
     end)
-    return entry
+    return navButtons[name]
 end
 
--- top bar
+-- topbar (declara pageTitle antes de makeNav usar)
 local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, -180, 0, 46)
-topBar.Position = UDim2.fromOffset(180, 0)
+topBar.Size = UDim2.new(1, -185, 0, 46)
+topBar.Position = UDim2.fromOffset(185, 0)
 topBar.BackgroundTransparency = 1
 topBar.ZIndex = 4
 topBar.Parent = main
 
-local searchBox = Instance.new("TextBox")
-searchBox.Size = UDim2.new(0, 220, 0, 30)
-searchBox.Position = UDim2.new(1, -320, 0.5, -15)
-searchBox.BackgroundColor3 = THEME.input
-searchBox.PlaceholderText = "search..."
-searchBox.PlaceholderColor3 = THEME.textDim
-searchBox.Text = ""
-searchBox.TextColor3 = THEME.text
-searchBox.Font = Enum.Font.Gotham
-searchBox.TextSize = 12
-searchBox.ZIndex = 5
-searchBox.Parent = topBar
-corner(searchBox, 8)
-stroke(searchBox)
-
-local minimizeBtn = Instance.new("TextButton")
-minimizeBtn.Size = UDim2.fromOffset(28, 28)
-minimizeBtn.Position = UDim2.new(1, -40, 0.5, -14)
-minimizeBtn.BackgroundColor3 = THEME.input
-minimizeBtn.Text = "—"
-minimizeBtn.TextColor3 = THEME.textDim
-minimizeBtn.Font = Enum.Font.GothamBold
-minimizeBtn.TextSize = 13
-minimizeBtn.AutoButtonColor = false
-minimizeBtn.ZIndex = 5
-minimizeBtn.Parent = topBar
-corner(minimizeBtn, 8)
-
--- page title in top bar
 local pageTitle = Instance.new("TextLabel")
 pageTitle.Position = UDim2.fromOffset(20, 0)
-pageTitle.Size = UDim2.new(0, 200, 1, 0)
+pageTitle.Size = UDim2.new(0, 220, 1, 0)
 pageTitle.BackgroundTransparency = 1
 pageTitle.Text = "Home"
 pageTitle.TextColor3 = THEME.text
@@ -354,7 +467,23 @@ pageTitle.TextXAlignment = Enum.TextXAlignment.Left
 pageTitle.ZIndex = 5
 pageTitle.Parent = topBar
 
--- component builders
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Size = UDim2.fromOffset(28, 28)
+minimizeBtn.Position = UDim2.new(1, -40, 0.5, -14)
+minimizeBtn.BackgroundColor3 = THEME.input
+minimizeBtn.Text = "—"
+minimizeBtn.TextColor3 = THEME.dim
+minimizeBtn.Font = Enum.Font.GothamBold
+minimizeBtn.TextSize = 13
+minimizeBtn.AutoButtonColor = false
+minimizeBtn.ZIndex = 5
+minimizeBtn.Parent = topBar
+corner(minimizeBtn, 8)
+trackBg(minimizeBtn)
+
+--==================================================
+-- COMPONENTES
+--==================================================
 local order = 0
 local function nextOrder() order += 1; return order end
 
@@ -362,8 +491,8 @@ local function sectionLabel(page, text)
     local s = Instance.new("TextLabel")
     s.Size = UDim2.new(1, 0, 0, 18)
     s.BackgroundTransparency = 1
-    s.Text = "  " .. text
-    s.TextColor3 = THEME.textDim
+    s.Text = "  " .. string.upper(text)
+    s.TextColor3 = THEME.dim
     s.Font = Enum.Font.GothamBold
     s.TextSize = 11
     s.TextXAlignment = Enum.TextXAlignment.Left
@@ -374,7 +503,6 @@ end
 
 local function card(page, height)
     local f = Instance.new("Frame")
-    f.Name = "Card"
     f.Size = UDim2.new(1, 0, 0, height)
     f.BackgroundColor3 = THEME.card
     f.BorderSizePixel = 0
@@ -382,15 +510,27 @@ local function card(page, height)
     f.ZIndex = 5
     f.Parent = page
     corner(f, 10)
-    stroke(f)
+    trackBg(f)
+    local s = stroke(f)
+    trackStroke(s)
     return f
 end
 
-local function makeToggle(parent, text, default, callback)
-    local state = default or false
+-- posiciona componentes dentro de cards automaticamente
+local function makeRow(parent, height, yOffset)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -20, 0, height)
+    row.Position = UDim2.fromOffset(10, yOffset or 10)
+    row.BackgroundTransparency = 1
+    row.ZIndex = 6
+    row.Parent = parent
+    return row
+end
+
+local function makeToggle(parent, text, yOffset, default, callback)
     local row = Instance.new("TextButton")
-    row.Size = UDim2.new(1, -20, 0, 34)
-    row.Position = UDim2.fromOffset(10, 0)
+    row.Size = UDim2.new(1, -20, 0, 32)
+    row.Position = UDim2.fromOffset(10, yOffset or 10)
     row.BackgroundTransparency = 1
     row.Text = ""
     row.AutoButtonColor = false
@@ -411,32 +551,32 @@ local function makeToggle(parent, text, default, callback)
     local pill = Instance.new("Frame")
     pill.Size = UDim2.fromOffset(42, 22)
     pill.Position = UDim2.new(1, -52, 0.5, -11)
-    pill.BackgroundColor3 = state and THEME.accent or THEME.input
+    pill.BackgroundColor3 = default and THEME.accent or THEME.input
     pill.ZIndex = 7
     pill.Parent = row
     corner(pill, 11)
+    trackBg(pill)
 
     local knob = Instance.new("Frame")
     knob.Size = UDim2.fromOffset(16, 16)
-    knob.Position = UDim2.fromOffset(state and 23 or 3, 3)
+    knob.Position = UDim2.fromOffset(default and 23 or 3, 3)
     knob.BackgroundColor3 = Color3.new(1, 1, 1)
     knob.ZIndex = 8
     knob.Parent = pill
     corner(knob, 8)
 
     row.MouseButton1Click:Connect(function()
-        state = not state
-        tween(pill, { BackgroundColor3 = state and THEME.accent or THEME.input })
-        tween(knob, { Position = UDim2.fromOffset(state and 23 or 3, 3) }, 0.15, Enum.EasingStyle.Back)
-        if callback then callback(state) end
+        local newState = knob.Position.X.Offset < 10
+        tween(pill, { BackgroundColor3 = newState and THEME.accent or THEME.input })
+        tween(knob, { Position = UDim2.fromOffset(newState and 23 or 3, 3) }, 0.15, Enum.EasingStyle.Back)
+        if callback then callback(newState) end
     end)
-    return function() return state end
 end
 
-local function makeSlider(parent, text, minVal, maxVal, default, callback)
+local function makeSlider(parent, text, yOffset, minVal, maxVal, default, callback)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -20, 0, 48)
-    row.Position = UDim2.fromOffset(10, 0)
+    row.Position = UDim2.fromOffset(10, yOffset or 10)
     row.BackgroundTransparency = 1
     row.ZIndex = 6
     row.Parent = parent
@@ -463,6 +603,7 @@ local function makeSlider(parent, text, minVal, maxVal, default, callback)
     val.TextXAlignment = Enum.TextXAlignment.Right
     val.ZIndex = 7
     val.Parent = row
+    trackAccent(val)
 
     local track = Instance.new("Frame")
     track.Size = UDim2.new(1, 0, 0, 6)
@@ -471,6 +612,7 @@ local function makeSlider(parent, text, minVal, maxVal, default, callback)
     track.ZIndex = 7
     track.Parent = row
     corner(track, 3)
+    trackBg(track)
 
     local fill = Instance.new("Frame")
     local rel = (default - minVal) / (maxVal - minVal)
@@ -479,6 +621,7 @@ local function makeSlider(parent, text, minVal, maxVal, default, callback)
     fill.ZIndex = 8
     fill.Parent = track
     corner(fill, 3)
+    trackAccent(fill)
 
     local dot = Instance.new("Frame")
     dot.Size = UDim2.fromOffset(12, 12)
@@ -511,10 +654,10 @@ local function makeSlider(parent, text, minVal, maxVal, default, callback)
     userInput.InputEnded:Connect(function() dragging = false end)
 end
 
-local function makeDropdown(parent, text, options, callback)
+local function makeDropdown(parent, text, yOffset, options, callback)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -20, 0, 52)
-    row.Position = UDim2.fromOffset(10, 0)
+    row.Position = UDim2.fromOffset(10, yOffset or 10)
     row.BackgroundTransparency = 1
     row.ZIndex = 6
     row.Parent = parent
@@ -542,6 +685,7 @@ local function makeDropdown(parent, text, options, callback)
     current.ZIndex = 7
     current.Parent = row
     corner(current, 8)
+    trackBg(current)
 
     local list = Instance.new("Frame")
     list.Size = UDim2.new(1, 0, 0, #options * 28)
@@ -553,65 +697,35 @@ local function makeDropdown(parent, text, options, callback)
     corner(list, 8)
     stroke(list)
 
-    local openState = false
     for i, opt in ipairs(options) do
         local ob = Instance.new("TextButton")
         ob.Size = UDim2.new(1, -8, 0, 26)
         ob.Position = UDim2.fromOffset(4, (i - 1) * 28 + 2)
         ob.BackgroundColor3 = THEME.card
         ob.Text = opt
-        ob.TextColor3 = THEME.textDim
+        ob.TextColor3 = THEME.dim
         ob.Font = Enum.Font.Gotham
         ob.TextSize = 12
         ob.AutoButtonColor = false
         ob.ZIndex = 21
         ob.Parent = list
         corner(ob, 6)
-        ob.MouseEnter:Connect(function() tween(ob, { BackgroundColor3 = THEME.hover }) end)
-        ob.MouseLeave:Connect(function() tween(ob, { BackgroundColor3 = THEME.card }) end)
         ob.MouseButton1Click:Connect(function()
             current.Text = opt .. "  v"
             list.Visible = false
-            openState = false
             if callback then callback(opt) end
         end)
     end
 
     current.MouseButton1Click:Connect(function()
-        openState = not openState
-        list.Visible = openState
+        list.Visible = not list.Visible
     end)
 end
 
-local function makeButton(parent, text, accentStyle, callback)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, -20, 0, 34)
-    btn.Position = UDim2.fromOffset(10, 0)
-    btn.BackgroundColor3 = accentStyle and THEME.accent or THEME.input
-    btn.Text = text
-    btn.TextColor3 = accentStyle and Color3.fromRGB(30, 25, 10) or THEME.text
-    btn.Font = Enum.Font.GothamSemibold
-    btn.TextSize = 13
-    btn.AutoButtonColor = false
-    btn.ZIndex = 7
-    btn.Parent = parent
-    corner(btn, 8)
-    btn.MouseEnter:Connect(function()
-        tween(btn, { BackgroundColor3 = accentStyle and THEME.accentDim or THEME.hover })
-    end)
-    btn.MouseLeave:Connect(function()
-        tween(btn, { BackgroundColor3 = accentStyle and THEME.accent or THEME.input })
-    end)
-    btn.MouseButton1Click:Connect(function()
-        if callback then callback() end
-    end)
-    return btn
-end
-
-local function makeKeybind(parent, text, defaultKey, callback)
+local function makeKeybind(parent, text, yOffset, defaultKey, callback)
     local row = Instance.new("Frame")
-    row.Size = UDim2.new(1, -20, 0, 34)
-    row.Position = UDim2.fromOffset(10, 0)
+    row.Size = UDim2.new(1, -20, 0, 32)
+    row.Position = UDim2.fromOffset(10, yOffset or 10)
     row.BackgroundTransparency = 1
     row.ZIndex = 6
     row.Parent = parent
@@ -639,6 +753,7 @@ local function makeKeybind(parent, text, defaultKey, callback)
     keyBtn.ZIndex = 7
     keyBtn.Parent = row
     corner(keyBtn, 6)
+    trackBg(keyBtn)
 
     keyBtn.MouseButton1Click:Connect(function()
         keyBtn.Text = "..."
@@ -654,28 +769,54 @@ local function makeKeybind(parent, text, defaultKey, callback)
     end)
 end
 
--- pages
+local function makeButton(parent, text, yOffset, accentStyle, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -20, 0, 34)
+    btn.Position = UDim2.fromOffset(10, yOffset or 10)
+    btn.BackgroundColor3 = accentStyle and THEME.accent or THEME.input
+    btn.Text = text
+    btn.TextColor3 = accentStyle and Color3.fromRGB(30, 25, 10) or THEME.text
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 13
+    btn.AutoButtonColor = false
+    btn.ZIndex = 7
+    btn.Parent = parent
+    corner(btn, 8)
+    trackBg(btn)
+    btn.MouseButton1Click:Connect(function()
+        if callback then callback() end
+    end)
+    return btn
+end
+
+--==================================================
+-- PÁGINAS
+--==================================================
 local homePage = makeNav("Home", "[:]")
-local panelPage = makeNav("Panel", "{ }")
+local combatPage = makeNav("Combat", "{ }")
 local farmPage = makeNav("Automation", ">>")
 local visualPage = makeNav("Visuals", "(@)")
+local utilPage = makeNav("Utilities", "[+]")
 local settingsPage = makeNav("Settings", "[?]")
 
--- HOME: welcome banner + stat cards
+-- HOME
 local banner = Instance.new("Frame")
 banner.Size = UDim2.new(1, 0, 0, 90)
 banner.BackgroundColor3 = THEME.card
+banner.BorderSizePixel = 0
 banner.LayoutOrder = nextOrder()
 banner.ZIndex = 5
 banner.Parent = homePage
 corner(banner, 12)
-stroke(banner)
+trackBg(banner)
+local bs = stroke(banner)
+trackStroke(bs)
 
 local welcome = Instance.new("TextLabel")
 welcome.Position = UDim2.fromOffset(18, 16)
 welcome.Size = UDim2.new(1, -36, 0, 24)
 welcome.BackgroundTransparency = 1
-welcome.Text = "welcome back, " .. player.Name
+welcome.Text = "bem-vindo, " .. player.Name
 welcome.TextColor3 = THEME.text
 welcome.Font = Enum.Font.GothamBold
 welcome.TextSize = 18
@@ -687,175 +828,221 @@ local welcomeSub = Instance.new("TextLabel")
 welcomeSub.Position = UDim2.fromOffset(18, 42)
 welcomeSub.Size = UDim2.new(1, -36, 0, 16)
 welcomeSub.BackgroundTransparency = 1
-welcomeSub.Text = "everything you need within reach"
-welcomeSub.TextColor3 = THEME.textDim
+welcomeSub.Text = "nitry hub plus | tudo ao seu alcance"
+welcomeSub.TextColor3 = THEME.dim
 welcomeSub.Font = Enum.Font.Gotham
 welcomeSub.TextSize = 12
 welcomeSub.TextXAlignment = Enum.TextXAlignment.Left
 welcomeSub.ZIndex = 6
 welcomeSub.Parent = banner
 
-local statusBadge = Instance.new("TextLabel")
-statusBadge.Size = UDim2.fromOffset(120, 26)
-statusBadge.Position = UDim2.new(1, -136, 1, -36)
-statusBadge.BackgroundColor3 = THEME.input
-statusBadge.Text = "status: ready"
-statusBadge.TextColor3 = THEME.green
-statusBadge.Font = Enum.Font.GothamSemibold
-statusBadge.TextSize = 11
-statusBadge.ZIndex = 6
-statusBadge.Parent = banner
-corner(statusBadge, 13)
-
 local statRow = Instance.new("Frame")
-statRow.Size = UDim2.new(1, 0, 0, 74)
+statRow.Size = UDim2.new(1, 0, 0, 70)
 statRow.BackgroundTransparency = 1
 statRow.LayoutOrder = nextOrder()
 statRow.ZIndex = 5
 statRow.Parent = homePage
 
-local statLayout = Instance.new("UIListLayout")
-statLayout.FillDirection = Enum.FillDirection.Horizontal
-statLayout.Padding = UDim.new(0, 10)
-statLayout.Parent = statRow
+local sl = Instance.new("UIListLayout")
+sl.FillDirection = Enum.FillDirection.Horizontal
+sl.Padding = UDim.new(0, 10)
+sl.Parent = statRow
 
-local stats = {
-    { label = "FPS", value = "--" },
-    { label = "PING", value = "--" },
-    { label = "PLAYERS", value = tostring(#players:GetPlayers()) },
-}
 local statFrames = {}
-for i, st in ipairs(stats) do
+for i, st in ipairs({ "FPS", "PING", "PLAYERS" }) do
     local f = Instance.new("Frame")
     f.Size = UDim2.new(0.333, -7, 1, 0)
     f.BackgroundColor3 = THEME.card
+    f.BorderSizePixel = 0
     f.ZIndex = 5
     f.Parent = statRow
     corner(f, 10)
-    stroke(f)
-    statFrames[i] = f
+    trackBg(f)
+    local fs = stroke(f)
+    trackStroke(fs)
 
-    local sl = Instance.new("TextLabel")
-    sl.Position = UDim2.fromOffset(12, 12)
-    sl.Size = UDim2.new(1, -24, 0, 14)
-    sl.BackgroundTransparency = 1
-    sl.Text = st.label
-    sl.TextColor3 = THEME.textDim
-    sl.Font = Enum.Font.GothamBold
-    sl.TextSize = 10
-    sl.TextXAlignment = Enum.TextXAlignment.Left
-    sl.ZIndex = 6
-    sl.Parent = f
+    local slbl = Instance.new("TextLabel")
+    slbl.Position = UDim2.fromOffset(12, 10)
+    slbl.Size = UDim2.new(1, -24, 0, 14)
+    slbl.BackgroundTransparency = 1
+    slbl.Text = st
+    slbl.TextColor3 = THEME.dim
+    slbl.Font = Enum.Font.GothamBold
+    slbl.TextSize = 10
+    slbl.TextXAlignment = Enum.TextXAlignment.Left
+    slbl.ZIndex = 6
+    slbl.Parent = f
 
     local sv = Instance.new("TextLabel")
-    sv.Position = UDim2.fromOffset(12, 30)
-    sv.Size = UDim2.new(1, -24, 0, 22)
+    sv.Name = "Value"
+    sv.Position = UDim2.fromOffset(12, 26)
+    sv.Size = UDim2.new(1, -24, 0, 24)
     sv.BackgroundTransparency = 1
-    sv.Text = st.value
+    sv.Text = "--"
     sv.TextColor3 = THEME.accent
     sv.Font = Enum.Font.GothamBold
     sv.TextSize = 20
     sv.TextXAlignment = Enum.TextXAlignment.Left
-    sv.Name = "Value"
     sv.ZIndex = 6
     sv.Parent = f
+    trackAccent(sv)
+    statFrames[i] = sv
 end
 
--- live fps/ping
-local lastClock = os.clock()
-local frames = 0
+-- stats ao vivo
+local lastClock, frames = os.clock(), 0
 runService.RenderStepped:Connect(function()
     frames += 1
     if os.clock() - lastClock >= 1 then
-        local fps = frames
+        statFrames[1].Text = tostring(frames)
         frames = 0
         lastClock = os.clock()
-        if statFrames[1] then statFrames[1].Value.Text = tostring(fps) end
         local ok, ping = pcall(function() return player:GetNetworkPing() * 1000 end)
-        if ok and statFrames[2] then statFrames[2].Value.Text = math.floor(ping) .. "ms" end
+        if ok then statFrames[2].Text = math.floor(ping) .. "ms" end
+        statFrames[3].Text = tostring(#players:GetPlayers())
     end
 end)
 
-local quickSection = Instance.new("TextLabel")
-quickSection.Size = UDim2.new(1, 0, 0, 18)
-quickSection.BackgroundTransparency = 1
-quickSection.Text = "  quick actions"
-quickSection.TextColor3 = THEME.textDim
-quickSection.Font = Enum.Font.GothamBold
-quickSection.TextSize = 11
-quickSection.TextXAlignment = Enum.TextXAlignment.Left
-quickSection.LayoutOrder = nextOrder()
-quickSection.ZIndex = 5
-quickSection.Parent = homePage
+-- COMBAT
+sectionLabel(combatPage, "aim assist")
+local combatCard = card(combatPage, 200)
+makeToggle(combatCard, "aim assist", 10, false, function(s) state.aimAssist = s; notify("Aim Assist", s and "ativado" or "desativado", s and "success" or nil) end)
+makeSlider(combatCard, "suavização", 48, 0, 100, 35, function(v) state.aimSmoothing = v end)
+makeDropdown(combatCard, "parte alvo", 104, { "Head", "Torso", "HumanoidRootPart" }, function(v) state.aimPart = v end)
+makeKeybind(combatCard, "tecla de ativação", 162, Enum.KeyCode.E, function(k) state.aimKey = k end)
 
-local quickCard = card(homePage, 130)
-makeButton(quickCard, "rejoin server", false, function()
-    notify("Rejoin", "rejoining server...", nil)
-    -- #include your rejoin logic here (TeleportService)
-end).Position = UDim2.fromOffset(10, 10)
-local antiAfkToggle
-antiAfkToggle = makeToggle(quickCard, "anti-afk", false, function(s)
-    notify("Anti-AFK", s and "enabled" or "disabled", s and "success" or nil)
+sectionLabel(combatPage, "hit detection")
+local hitCard = card(hitCard and combatPage or combatPage, 110)
+makeToggle(hitCard, "hit chance", 10, false, nil)
+makeSlider(hitCard, "hit chance %", 48, 0, 100, 80, nil)
+
+-- AUTOMATION
+sectionLabel(farmPage, "auto farm")
+local farmCard = card(farmPage, 230)
+makeToggle(farmCard, "auto farm", 10, false, function(s)
+    state.autoFarm = s
+    notify("Auto Farm", s and "iniciado" or "parado", s and "success" or nil)
 end)
-antiAfkToggle and nil
--- position toggles inside quickCard
-for _, c in ipairs(quickCard:GetChildren()) do
-    if c:IsA("TextButton") and c.Text == "" and c.Size.Y.Offset == 34 and c.Position == UDim2.fromOffset(10, 0) then
-        -- stack below button
+makeDropdown(farmCard, "modo", 48, { "Nearest", "Lowest Health", "Specific Mob" }, function(v) state.farmMode = v end)
+makeSlider(farmCard, "delay (ms)", 106, 0, 2000, 250, function(v) state.farmDelay = v end)
+makeButton(farmCard, "executar farm agora", 162, true, function()
+    notify("Automation", "loop de farm executado uma vez", "success")
+end)
+
+sectionLabel(farmPage, "anti-afk")
+local afkCard = card(farmPage, 50)
+makeToggle(afkCard, "anti-afk", 10, false, function(s)
+    state.antiAfk = s
+    notify("Anti-AFK", s and "ativado" or "desativado", s and "success" or nil)
+end)
+
+-- VISUALS
+sectionLabel(visualPage, "esp")
+local espCard = card(visualPage, 180)
+makeToggle(espCard, "esp", 10, false, function(s) state.esp = s end)
+makeToggle(espCard, "tracers", 48, false, function(s) state.tracers = s end)
+makeToggle(espCard, "nametags", 86, false, function(s) state.nametags = s end)
+makeDropdown(espCard, "cor", 124, { "Azul", "Vermelho", "Verde", "Roxo" }, function(v)
+    local map = { Azul = Color3.fromRGB(90, 160, 255), Vermelho = Color3.fromRGB(255, 90, 100), Verde = Color3.fromRGB(95, 215, 140), Roxo = Color3.fromRGB(170, 120, 255) }
+    state.espColor = map[v]
+end)
+
+-- UTILITIES
+sectionLabel(utilPage, "performance")
+local perfCard = card(utilPage, 140)
+makeToggle(perfCard, "fps boost", 10, false, function(s)
+    state.fpsBoost = s
+    local ok, err = pcall(function()
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") or v:IsA("Sparkles") then
+                v.Enabled = not s
+            elseif v:IsA("Texture") then
+                v.Texture = s and "" or v.Texture
+            end
+        end
+        lighting.GlobalShadows = not s
+        lighting.FogEnd = s and 9e9 or 1000
+    end)
+    notify("FPS Boost", ok and (s and "aplicado" or "restaurado") or ("erro: " .. tostring(err)), ok and "success" or "error")
+end)
+makeToggle(perfCard, "remover fog", 54, false, function(s)
+    lighting.FogEnd = s and 9e9 or 1000
+    notify("Fog", s and "removido" or "restaurado", nil)
+end)
+makeToggle(perfCard, "fullbright", 98, false, function(s)
+    lighting.Brightness = s and 3 or 1
+    lighting.ClockTime = s and 14 or 12
+    lighting.Ambient = s and Color3.fromRGB(180, 180, 180) or Color3.fromRGB(70, 70, 70)
+    notify("Fullbright", s and "ativado" or "desativado", s and "success" or nil)
+end)
+
+sectionLabel(utilPage, "movimento")
+local moveCard = card(utilPage, 140)
+makeToggle(moveCard, "noclip (teste)", 10, false, function(s) state.noclip = s end)
+makeToggle(moveCard, "infinity yield skip", 54, false, nil)
+makeSlider(moveCard, "walkspeed", 98, 16, 200, 16, function(v)
+    local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    if hum then hum.WalkSpeed = v end
+end)
+
+-- SETTINGS
+sectionLabel(settingsPage, "tema")
+local themeCard = card(settingsPage, 110)
+makeDropdown(themeCard, "tema da interface", 10, { "Nitry", "Midnight", "Blood", "Forest", "Aqua" }, function(v)
+    local newTheme = THEMES[v]
+    if not newTheme then return end
+    -- transição suave de tema
+    for _, inst in ipairs(allBgs) do
+        -- cada elemento guarda sua "categoria" pela cor atual
+        local isCard = inst.BackgroundColor3 == THEME.card
+        local isInput = inst.BackgroundColor3 == THEME.input
+        local isHover = inst.BackgroundColor3 == THEME.hover
+        local isSidebar = inst.BackgroundColor3 == THEME.sidebar
+        THEME = newTheme
+        if isCard then tween(inst, { BackgroundColor3 = newTheme.card }, themeTransition)
+        elseif isInput then tween(inst, { BackgroundColor3 = newTheme.input }, themeTransition)
+        elseif isHover then tween(inst, { BackgroundColor3 = newTheme.hover }, themeTransition)
+        elseif isSidebar then tween(inst, { BackgroundColor3 = newTheme.sidebar }, themeTransition)
+        else tween(inst, { BackgroundColor3 = newTheme.bg }, themeTransition)
+        end
     end
-end
+    notify("Tema", "tema alterado para " .. v, "success")
+end)
+makeSlider(themeCard, "velocidade da transição", 68, 10, 100, 35, function(v) themeTransition = v / 100 end)
 
--- PANEL page (combat)
-sectionLabel(panelPage, "COMBAT")
-local combatCard = card(panelPage, 250)
-makeToggle(combatCard, "aim assist", false, function(s) notify("Aim Assist", s and "enabled" or "disabled", s and "success" or nil) end).Position = UDim2.fromOffset(10, 10)
-makeSlider(combatCard, "smoothing", 0, 100, 35, function(v) end)
-makeDropdown(combatCard, "target part", { "Head", "Torso", "HumanoidRootPart" }, function(v) end)
-makeKeybind(combatCard, "aim keybind", Enum.KeyCode.E, function(k) end)
-
-sectionLabel(panelPage, "MISC")
-local miscCard = card(panelPage, 90)
-makeToggle(miscCard, "auto collect", false, nil)
-makeToggle(miscCard, "server hop on full", false, nil)
-
--- AUTOMATION page
-sectionLabel(farmPage, "AUTO FARM")
-local farmCard = card(farmPage, 200)
-makeToggle(farmCard, "auto farm", false, function(s) notify("Auto Farm", s and "started" or "stopped", s and "success" or nil) end)
-makeDropdown(farmCard, "farm mode", { "Nearest", "Lowest Health", "Specific Mob" }, nil)
-makeSlider(farmCard, "delay (ms)", 0, 2000, 250, nil)
-makeButton(farmCard, "start farm", true, function() notify("Automation", "farm loop started", "success") end)
-
--- VISUALS page
-sectionLabel(visualPage, "ESP")
-local espCard = card(visualPage, 220)
-makeToggle(espCard, "esp enabled", false, nil)
-makeToggle(espCard, "tracers", false, nil)
-makeToggle(espCard, "nametags", true, nil)
-makeDropdown(espCard, "esp color", { "Purple", "Blue", "Red", "Green" }, function(v)
-    local colors = { Purple = THEME.accent, Blue = Color3.fromRGB(90, 160, 255), Red = THEME.red, Green = THEME.green }
-    THEME.accent = colors[v]
+sectionLabel(settingsPage, "interface")
+local uiCard = card(settingsPage, 140)
+makeToggle(uiCard, "notificações", 10, true, function(s) notifHolder.Visible = s end)
+makeKeybind(uiCard, "tecla para abrir o hub", 48, Enum.KeyCode.RightControl, function(k) state.toggleKey = k end)
+makeButton(uiCard, "destruir interface", 90, false, function()
+    screenGui:Destroy()
 end)
 
--- SETTINGS page
-sectionLabel(settingsPage, "UI SETTINGS")
-local uiCard = card(settingsPage, 300)
-makeToggle(uiCard, "interface sounds", true, nil)
-makeSlider(uiCard, "sound volume", 0, 100, 80, nil)
-makeDropdown(uiCard, "drag style", { "Smooth", "Instant" }, nil)
-makeToggle(uiCard, "reduced motion", false, nil)
-makeKeybind(settingsPage, "toggle hub", Enum.KeyCode.RightControl, function(k)
-    print("hub toggle key:", k.Name)
+--==================================================
+-- SISTEMAS (loops)
+--==================================================
+-- noclip
+runService.Stepped:Connect(function()
+    if state.noclip and player.Character then
+        for _, part in ipairs(player.Character:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+    end
 end)
 
--- nav clicks update page title
-for name, entry in pairs(navButtons) do
-    entry.btn.MouseButton1Click:Connect(function()
-        pageTitle.Text = name
+-- anti-afk
+if state.antiAfk then
+    player.Idled:Connect(function()
+        game:GetService("VirtualUser"):CaptureController()
+        game:GetService("VirtualUser"):ClickButton2(Vector2.new())
     end)
 end
 
--- drag (whole window by topbar/sidebar area)
+--==================================================
+-- DRAG / TOGGLE / INTRO
+--==================================================
 local dragging, dragStart, startPos
 topBar.InputBegan:Connect(function(i)
     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
@@ -876,33 +1063,33 @@ userInput.InputEnded:Connect(function(i)
     end
 end)
 
--- open animation + minimize + toggle key
-local hubOpen, minimized = false, false
-local function showHub()
-    hubOpen = true
-    minimized = false
-    main.Visible = true
-    main.Size = UDim2.fromOffset(680, 0)
-    tween(main, { Size = UDim2.fromOffset(680, 440) }, 0.35, Enum.EasingStyle.Quint)
-end
-local function hideHub()
-    hubOpen = false
-    local out = tween(main, { Size = UDim2.fromOffset(680, 0) }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-    out.Completed:Once(function() main.Visible = false end)
-end
-
+local hubOpen = false
 minimizeBtn.MouseButton1Click:Connect(function()
-    minimized = true
-    hideHub()
+    hubOpen = false
+    tween(main, { Size = UDim2.fromOffset(700, 0) }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Once(function()
+        main.Visible = false
+    end)
 end)
 
 userInput.InputBegan:Connect(function(i, processed)
     if processed then return end
-    if i.KeyCode == Enum.KeyCode.RightControl then
-        if hubOpen then hideHub() else showHub() end
+    if i.KeyCode == (state.toggleKey or Enum.KeyCode.RightControl) then
+        if hubOpen then
+            hubOpen = false
+            tween(main, { Size = UDim2.fromOffset(700, 0) }, 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Once(function()
+                main.Visible = false
+            end)
+        else
+            hubOpen = true
+            main.Visible = true
+            tween(main, { Size = UDim2.fromOffset(700, 460) }, 0.35, Enum.EasingStyle.Quint)
+        end
+    end
+    if i.KeyCode == state.aimKey then
+        state.aimActive = not state.aimActive
+        notify("Aim Assist", state.aimActive and "alvo travado" or "alvo liberado", nil)
     end
 end)
 
-task.wait(0.3)
-showHub()
-notify("JRNT HUB", "loaded successfully. press right control to toggle", "success")
+-- dispara a intro
+task.spawn(playIntro)
