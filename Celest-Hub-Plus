@@ -1,193 +1,620 @@
+-- nitro plus v4
 local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
+local TS = game:GetService("TweenService")
 local UIS = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-local HttpService = game:GetService("HttpService")
-local TeleportService = game:GetService("TeleportService")
-local Marketplace = game:GetService("MarketplaceService")
+local RS = game:GetService("RunService")
+local HS = game:GetService("HttpService")
 local Workspace = game:GetService("Workspace")
-local VirtualUser = game:GetService("VirtualUser")
-local Lighting = game:GetService("Lighting")
 local Stats = game:GetService("Stats")
+local Marketplace = game:GetService("MarketplaceService")
+local TeleportService = game:GetService("TeleportService")
+local VirtualUser = game:GetService("VirtualUser")
 
 local lp = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
-if env.NitroUnload then pcall(env.NitroUnload) end
+if env.NitroV4 then pcall(env.NitroV4.unload) end
 
-local FILE = "NitroPlus_v3.json"
-local PRISON_LIFE = 155615604
-local isPrison = game.PlaceId == PRISON_LIFE
+local FILE, OLD_FILE = "NitroPlus_v4.json", "NitroPlus_v3.json"
+local isPrison = game.PlaceId == 155615604
 local rgb = Color3.fromRGB
 local alive = true
 local conns = {}
 local function track(c) conns[#conns + 1] = c return c end
+local function now() return os.clock() end
+local gui -- forward: anim e style precisam dela
 
 ----------------------------------------------------------------
--- data
+-- kernel: lanes, watchdog, canary
 ----------------------------------------------------------------
-local Themes = {
-	Nitro    = {Bg=rgb(15,15,20),  Side=rgb(20,20,27),  Card=rgb(24,24,32),  Elem=rgb(31,31,41),  Accent=rgb(124,92,255),  Text=rgb(240,240,250), Sub=rgb(142,142,165), Stroke=rgb(46,46,62)},
-	Serenity = {Bg=rgb(22,19,18),  Side=rgb(28,24,22),  Card=rgb(32,28,26),  Elem=rgb(40,35,32),  Accent=rgb(196,152,120), Text=rgb(236,228,220), Sub=rgb(150,140,130), Stroke=rgb(60,53,48)},
-	Ocean    = {Bg=rgb(12,18,26),  Side=rgb(16,24,34),  Card=rgb(20,30,42),  Elem=rgb(26,38,52),  Accent=rgb(56,189,248),  Text=rgb(232,244,252), Sub=rgb(128,152,172), Stroke=rgb(38,56,76)},
-	Rose     = {Bg=rgb(24,15,19),  Side=rgb(31,19,24),  Card=rgb(37,23,29),  Elem=rgb(46,29,36),  Accent=rgb(244,114,182), Text=rgb(252,236,242), Sub=rgb(174,134,148), Stroke=rgb(68,42,54)},
-	Emerald  = {Bg=rgb(12,20,17),  Side=rgb(16,26,22),  Card=rgb(20,32,27),  Elem=rgb(26,41,35),  Accent=rgb(52,211,153),  Text=rgb(230,250,242), Sub=rgb(126,162,148), Stroke=rgb(36,60,50)},
-	Sunset   = {Bg=rgb(24,16,14),  Side=rgb(31,20,17),  Card=rgb(38,25,21),  Elem=rgb(48,32,26),  Accent=rgb(251,146,60),  Text=rgb(253,240,230), Sub=rgb(176,146,128), Stroke=rgb(72,48,38)},
-	Crimson  = {Bg=rgb(18,12,13),  Side=rgb(24,15,17),  Card=rgb(30,18,21),  Elem=rgb(38,23,27),  Accent=rgb(239,68,68),   Text=rgb(250,234,234), Sub=rgb(166,128,132), Stroke=rgb(62,36,40)},
-	Mono     = {Bg=rgb(12,12,12),  Side=rgb(18,18,18),  Card=rgb(23,23,23),  Elem=rgb(30,30,30),  Accent=rgb(235,235,235), Text=rgb(240,240,240), Sub=rgb(140,140,140), Stroke=rgb(48,48,48)},
-	Light    = {Bg=rgb(244,244,248),Side=rgb(235,235,242),Card=rgb(250,250,253),Elem=rgb(226,226,236),Accent=rgb(99,102,241),Text=rgb(28,28,40),Sub=rgb(110,110,132),Stroke=rgb(205,205,220)},
-	Aurora   = {Bg=rgb(10,16,22),  Side=rgb(14,22,30),  Card=rgb(18,30,38),  Elem=rgb(24,40,50),  Accent=rgb(45,212,191),  Text=rgb(230,248,246), Sub=rgb(128,166,160), Stroke=rgb(36,62,70)},
-	Midnight = {Bg=rgb(8,8,18),    Side=rgb(12,12,26),  Card=rgb(16,16,34),  Elem=rgb(24,24,46),  Accent=rgb(129,140,248),  Text=rgb(226,228,255), Sub=rgb(124,128,170), Stroke=rgb(40,40,70)},
-	Cyber    = {Bg=rgb(8,10,8),    Side=rgb(12,16,12),  Card=rgb(16,22,16),  Elem=rgb(22,32,22),  Accent=rgb(163,230,53),  Text=rgb(236,252,230), Sub=rgb(124,160,118), Stroke=rgb(38,60,36)},
-}
-local ThemeNames = {"Nitro","Serenity","Ocean","Rose","Emerald","Sunset","Crimson","Mono","Light","Aurora","Midnight","Cyber"}
-local Fonts = {Gotham=Enum.Font.Gotham, GothamMedium=Enum.Font.GothamMedium, SourceSans=Enum.Font.SourceSans, Code=Enum.Font.Code, Arcade=Enum.Font.Arcade, SciFi=Enum.Font.SciFi, Bodoni=Enum.Font.Bodoni, Cartoon=Enum.Font.Cartoon}
-local FontNames = {"Gotham","GothamMedium","SourceSans","Code","Arcade","SciFi","Bodoni","Cartoon"}
-local Packs = {Click={s=1,v=1}, Soft={s=0.7,v=0.6}, Pop={s=1.5,v=1}, Tick={s=2,v=0.4}}
-local PackNames = {"Click","Soft","Pop","Tick"}
-local EaseNames = {"Quad","Back","Sine","Exponential","Elastic","Bounce","Linear"}
-local BadgeNames = {"★","◆","✦","♛","⚡","☠"}
-local StatusNames = {"Online","Away","Busy"}
-local StatusColors = {Online=rgb(74,222,128), Away=rgb(250,204,21), Busy=rgb(248,113,113)}
-local DEF_SND = "rbxassetid://6895079853"
+local Kernel = {faults = {}, killed = {}, audit = {}, lanes = {{}, {}, {}, {}}}
+Kernel.flags = {esp = true, aimbot = true, fly = true, intents = true}
+local LANE = {input = 1, anim = 2, save = 3, fx = 4}
 
-local S = {
-	Lang = "PT", Theme = "Nitro", Font = "Gotham", Trans = 0, Scale = 1,
-	Reduced = false, Ease = "Quad", Anim = 10,
-	Sounds = true, Pack = "Click", SndId = "", Vol = 50, Key = "RightShift", Accent = nil,
-	Prof = {Name = lp.DisplayName, Tag = "Nitro Plus", Bio = "", Title = "", Badge = "★", Status = "Online", Hide = false, AvatarId = lp.UserId},
-	Aim = {On = false, Hold = true, Fov = 120, Smooth = 6, Part = "Head", Priority = "FOV", Team = true, Wall = true,
-		Predict = false, Proj = 300, ShowFov = true, Trigger = false, Jitter = 0, Sticky = true},
-	ESP = {On = false, Names = true, Team = true, Health = true},
-	Move = {Speed = false, WS = 32, Jump = false, JP = 100, Inf = false, Noclip = false, Safe = true,
-		Fly = false, FS = 60, Invis = false, Bright = false, FovOn = false, Cam = 70},
-	Util = {AFK = false},
-}
+function Kernel.defer(lane, fn, ...)
+	local q = Kernel.lanes[LANE[lane] or 4]
+	q[#q + 1] = {fn = fn, args = table.pack(...)}
+end
 
-local function merge(d, s)
-	for k, v in pairs(s) do
-		if type(v) == "table" and type(d[k]) == "table" then merge(d[k], v)
-		else d[k] = v end
+function Kernel.fault(mod, err)
+	local f = Kernel.faults[mod] or {n = 0}
+	Kernel.faults[mod] = f
+	f.n += 1
+	f.last = tostring(err)
+	warn("[nitro:" .. mod .. "] " .. f.last)
+	if f.n >= 3 then Kernel.killed[mod] = true end
+end
+
+function Kernel.run(mod, fn, ...)
+	if Kernel.killed[mod] or not fn then return end
+	local ok, err = pcall(fn, ...)
+	if not ok then Kernel.fault(mod, err) end
+end
+
+function Kernel.flush(budget)
+	local t0 = now()
+	for i = 1, 4 do
+		local q = Kernel.lanes[i]
+		while #q > 0 and now() - t0 < budget do
+			local job = table.remove(q, 1)
+			Kernel.run("sched", job.fn, table.unpack(job.args, 1, job.args.n))
+		end
 	end
 end
 
-local hadFile = false
-pcall(function() hadFile = isfile and isfile(FILE) end)
-if isPrison and not hadFile then
-	S.Aim.Fov = 150; S.Aim.Smooth = 4; S.Aim.Part = "Head"; S.Aim.Team = true; S.Aim.Predict = false
+local function hash(s)
+	local h = 5381
+	for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+	return h
 end
-pcall(function()
-	if hadFile then merge(S, HttpService:JSONDecode(readfile(FILE))) end
+
+function Kernel.canary(name, pct)
+	return hash(tostring(lp.UserId) .. name) % 100 < pct
+end
+
+----------------------------------------------------------------
+-- schema formal + migrações
+----------------------------------------------------------------
+local THEME_NAMES = {"Nitro", "Ocean", "Rose", "Emerald", "Sunset", "Mono", "Light", "Cyber"}
+local THEMES = {
+	Nitro   = {Bg=rgb(15,15,20),  Side=rgb(20,20,27),  Card=rgb(24,24,32),  Elem=rgb(31,31,41),  Accent=rgb(124,92,255),  Text=rgb(240,240,250), Sub=rgb(142,142,165), Stroke=rgb(46,46,62)},
+	Ocean   = {Bg=rgb(12,18,26),  Side=rgb(16,24,34),  Card=rgb(20,30,42),  Elem=rgb(26,38,52),  Accent=rgb(56,189,248),  Text=rgb(232,244,252), Sub=rgb(128,152,172), Stroke=rgb(38,56,76)},
+	Rose    = {Bg=rgb(24,15,19),  Side=rgb(31,19,24),  Card=rgb(37,23,29),  Elem=rgb(46,29,36),  Accent=rgb(244,114,182), Text=rgb(252,236,242), Sub=rgb(174,134,148), Stroke=rgb(68,42,54)},
+	Emerald = {Bg=rgb(12,20,17),  Side=rgb(16,26,22),  Card=rgb(20,32,27),  Elem=rgb(26,41,35),  Accent=rgb(52,211,153),  Text=rgb(230,250,242), Sub=rgb(126,162,148), Stroke=rgb(36,60,50)},
+	Sunset  = {Bg=rgb(24,16,14),  Side=rgb(31,20,17),  Card=rgb(38,25,21),  Elem=rgb(48,32,26),  Accent=rgb(251,146,60),  Text=rgb(253,240,230), Sub=rgb(176,146,128), Stroke=rgb(72,48,38)},
+	Mono    = {Bg=rgb(12,12,12),  Side=rgb(18,18,18),  Card=rgb(23,23,23),  Elem=rgb(30,30,30),  Accent=rgb(235,235,235), Text=rgb(240,240,240), Sub=rgb(140,140,140), Stroke=rgb(48,48,48)},
+	Light   = {Bg=rgb(244,244,248), Side=rgb(235,235,242), Card=rgb(250,250,253), Elem=rgb(226,226,236), Accent=rgb(99,102,241), Text=rgb(28,28,40), Sub=rgb(110,110,132), Stroke=rgb(205,205,220)},
+	Cyber   = {Bg=rgb(8,10,8),    Side=rgb(12,16,12),  Card=rgb(16,22,16),  Elem=rgb(22,32,22),  Accent=rgb(163,230,53),  Text=rgb(236,252,230), Sub=rgb(124,160,118), Stroke=rgb(38,60,36)},
+}
+local FONT_NAMES = {"Gotham", "GothamMedium", "SourceSans", "Code", "Arcade", "SciFi", "Bodoni", "Cartoon"}
+local FONTS = {
+	Gotham = Enum.Font.Gotham, GothamMedium = Enum.Font.GothamMedium, SourceSans = Enum.Font.SourceSans,
+	Code = Enum.Font.Code, Arcade = Enum.Font.Arcade, SciFi = Enum.Font.SciFi, Bodoni = Enum.Font.Bodoni, Cartoon = Enum.Font.Cartoon,
+}
+local EASE_NAMES = {"Quad", "Back", "Sine", "Exponential", "Elastic", "Bounce", "Linear"}
+
+local function B(d) return {t = "bool", def = d} end
+local function N(mn, mx, d) return {t = "number", min = mn, max = mx, def = d} end
+local function E(vals, d) return {t = "enum", vals = vals, def = d} end
+local function Sx(d) return {t = "string", def = d} end
+
+local FIELDS = {
+	["ui.lang"] = E({"PT", "EN"}, "PT"), ["ui.theme"] = E(THEME_NAMES, "Nitro"), ["ui.font"] = E(FONT_NAMES, "Gotham"),
+	["ui.ease"] = E(EASE_NAMES, "Quad"), ["ui.pack"] = E({"Click", "Soft", "Pop", "Tick"}, "Click"),
+	["ui.key"] = E({"RightShift", "RightControl", "Insert"}, "RightShift"),
+	["ui.scale"] = N(60, 130, 100), ["ui.trans"] = N(0, 30, 0), ["ui.anim"] = N(1, 30, 10), ["ui.reduced"] = B(false),
+	["ui.sounds"] = B(true), ["ui.vol"] = N(0, 100, 50), ["ui.accOn"] = B(false),
+	["ui.accR"] = N(0, 255, 124), ["ui.accG"] = N(0, 255, 92), ["ui.accB"] = N(0, 255, 255),
+	["layout.side"] = N(120, 220, 170), ["layout.focus"] = B(false),
+	["prof.name"] = Sx(lp.DisplayName), ["prof.tag"] = Sx("Nitro Plus"), ["prof.status"] = E({"Online", "Away", "Busy"}, "Online"),
+	["aim.on"] = B(false), ["aim.hold"] = B(true), ["aim.fov"] = N(30, 400, 120), ["aim.smooth"] = N(1, 20, 6),
+	["aim.part"] = E({"Head", "UpperTorso", "HumanoidRootPart"}, "Head"), ["aim.team"] = B(true), ["aim.wall"] = B(true), ["aim.predict"] = B(false),
+	["esp.on"] = B(false), ["esp.names"] = B(true), ["esp.team"] = B(true),
+	["mv.speed"] = B(false), ["mv.ws"] = N(16, 200, 32), ["mv.jump"] = B(false), ["mv.jp"] = N(50, 300, 100), ["mv.inf"] = B(false),
+	["mv.noclip"] = B(false), ["mv.safe"] = B(true), ["mv.fly"] = B(false), ["mv.fs"] = N(10, 200, 60), ["mv.invis"] = B(false),
+	["fx.level"] = N(0, 2, 2), ["util.afk"] = B(false),
+}
+
+local MIG = {
+	[3] = function(o)
+		local a, e, m, p = o.Aim or {}, o.ESP or {}, o.Move or {}, o.Prof or {}
+		return {
+			["ui.lang"] = o.Lang, ["ui.theme"] = o.Theme, ["ui.font"] = o.Font, ["ui.trans"] = o.Trans,
+			["ui.scale"] = o.Scale and math.floor(o.Scale * 100), ["ui.anim"] = o.Anim, ["ui.reduced"] = o.Reduced,
+			["ui.sounds"] = o.Sounds, ["ui.vol"] = o.Vol, ["ui.key"] = o.Key,
+			["prof.name"] = p.Name, ["prof.tag"] = p.Tag, ["prof.status"] = p.Status,
+			["aim.on"] = a.On, ["aim.hold"] = a.Hold, ["aim.fov"] = a.Fov, ["aim.smooth"] = a.Smooth,
+			["aim.part"] = a.Part, ["aim.team"] = a.Team, ["aim.wall"] = a.Wall, ["aim.predict"] = a.Predict,
+			["esp.on"] = e.On, ["esp.names"] = e.Names, ["esp.team"] = e.Team,
+			["mv.speed"] = m.Speed, ["mv.ws"] = m.WS, ["mv.jump"] = m.Jump, ["mv.jp"] = m.JP, ["mv.inf"] = m.Inf,
+			["mv.noclip"] = m.Noclip, ["mv.safe"] = m.Safe, ["mv.fly"] = m.Fly, ["mv.fs"] = m.FS, ["mv.invis"] = m.Invis,
+		}
+	end,
+}
+
+----------------------------------------------------------------
+-- store: flat, tipado, lww (crdt) pra sync entre superfícies
+----------------------------------------------------------------
+local Store = {data = {}, meta = {}, clock = 0, node = lp.UserId .. ":main", subs = {}}
+
+local function coerce(f, v)
+	if v == nil then return f.def end
+	if f.t == "number" then
+		v = tonumber(v)
+		return v and math.clamp(v, f.min, f.max) or f.def
+	elseif f.t == "bool" then return v == true
+	elseif f.t == "enum" then return table.find(f.vals, v) and v or f.def
+	end
+	return tostring(v)
+end
+
+function Store.get(k) return Store.data[k] end
+
+function Store.on(prefix, fn)
+	local e = {prefix = prefix, fn = fn, fails = 0}
+	Store.subs[#Store.subs + 1] = e
+	return function()
+		local i = table.find(Store.subs, e)
+		if i then table.remove(Store.subs, i) end
+	end
+end
+
+local function notify(k, v, cause)
+	for _, s in ipairs(Store.subs) do
+		if s.fails < 3 and k:sub(1, #s.prefix) == s.prefix then
+			local ok, err = pcall(s.fn, v, k, cause)
+			if not ok then
+				s.fails += 1
+				warn("[store] " .. tostring(err))
+			end
+		end
+	end
+end
+
+local function write(k, v, clock, node, cause)
+	Store.data[k] = v
+	Store.meta[k] = {clock = clock, node = node}
+	if clock > Store.clock then Store.clock = clock end
+	notify(k, v, cause)
+end
+
+function Store.set(k, v, cause)
+	local f = FIELDS[k]
+	if not f then error("chave desconhecida: " .. tostring(k), 0) end
+	v = coerce(f, v)
+	if Store.data[k] == v then return false end
+	write(k, v, Store.clock + 1, Store.node, cause)
+	return true
+end
+
+-- lww: maior (clock, node) ganha. painel, widget e launcher convergem
+function Store.merge(r)
+	if not FIELDS[r.key] then return false end
+	local m = Store.meta[r.key]
+	local newer = (not m) or r.clock > m.clock or (r.clock == m.clock and r.node > m.node)
+	if not newer then return false end
+	write(r.key, coerce(FIELDS[r.key], r.value), r.clock, r.node, "sync")
+	return true
+end
+
+function Store.export()
+	local out = {}
+	for k, m in pairs(Store.meta) do
+		out[#out + 1] = {key = k, value = Store.data[k], clock = m.clock, node = m.node}
+	end
+	return out
+end
+
+----------------------------------------------------------------
+-- capacidades com token expirável + auditoria
+----------------------------------------------------------------
+local Caps = {}
+
+function Caps.issue(owner, list, ttl)
+	local set = {}
+	for _, c in ipairs(list) do set[c] = true end
+	return {owner = owner, caps = set, exp = now() + (ttl or 600)}
+end
+
+function Caps.use(tok, cap, what)
+	local ok = tok ~= nil and now() < tok.exp and tok.caps[cap] == true
+	table.insert(Kernel.audit, {t = math.floor(now()), who = tok and tok.owner or "?", cap = cap, what = what, ok = ok})
+	if #Kernel.audit > 200 then table.remove(Kernel.audit, 1) end
+	if not ok then error("capability negada: " .. cap, 0) end
+end
+
+local ROOT = Caps.issue("hub", {"readConfig", "writeConfig", "spawnToast", "useFx", "useAnim"}, 1e9)
+
+----------------------------------------------------------------
+-- commands: patches, undo/redo, coalesce de slider
+----------------------------------------------------------------
+local Bus = {cmds = {}, past = {}, future = {}, seq = 0}
+
+function Bus.reg(name, fn) Bus.cmds[name] = fn end
+
+function Bus.exec(name, payload, cause, co)
+	local fn = Bus.cmds[name]
+	if not fn then
+		warn("[bus] sem comando " .. tostring(name))
+		return false
+	end
+	Caps.use(ROOT, "writeConfig", name)
+	local rec = {}
+	for _, p in ipairs(fn(payload) or {}) do
+		local before = Store.get(p.key)
+		if Store.set(p.key, p.value, cause) then
+			rec[#rec + 1] = {key = p.key, before = before, after = Store.get(p.key)}
+		end
+	end
+	if #rec == 0 then return false end
+	local last = Bus.past[#Bus.past]
+	if co and last and last.co == co and now() - last.t < 0.8 then
+		for _, r in ipairs(rec) do
+			for _, o in ipairs(last.patches) do
+				if o.key == r.key then o.after = r.after end
+			end
+		end
+		last.t = now()
+	else
+		Bus.seq += 1
+		table.insert(Bus.past, {name = name, cid = Bus.seq, co = co, t = now(), patches = rec, cause = cause})
+		if #Bus.past > 100 then table.remove(Bus.past, 1) end
+	end
+	Bus.future = {}
+	return true
+end
+
+function Bus.undo()
+	local e = table.remove(Bus.past)
+	if not e then return false end
+	for i = #e.patches, 1, -1 do
+		Store.set(e.patches[i].key, e.patches[i].before, "undo")
+	end
+	table.insert(Bus.future, e)
+	return true
+end
+
+function Bus.redo()
+	local e = table.remove(Bus.future)
+	if not e then return false end
+	for _, p in ipairs(e.patches) do Store.set(p.key, p.after, "redo") end
+	table.insert(Bus.past, e)
+	return true
+end
+
+Bus.reg("set", function(p) return {{key = p.k, value = p.v}} end)
+Bus.reg("batch", function(list)
+	local out = {}
+	for _, x in ipairs(list) do out[#out + 1] = {key = x[1], value = x[2]} end
+	return out
 end)
-if not Themes[S.Theme] then S.Theme = "Nitro" end
-if not Fonts[S.Font] then S.Font = "Gotham" end
-if not table.find(EaseNames, S.Ease) then S.Ease = "Quad" end
-if not table.find(PackNames, S.Pack) then S.Pack = "Click" end
 
-local saveToken = 0
-local function save()
-	saveToken += 1
-	local my = saveToken
-	task.delay(0.6, function()
-		if my ~= saveToken then return end
-		pcall(function() if writefile then writefile(FILE, HttpService:JSONEncode(S)) end end)
-	end)
+----------------------------------------------------------------
+-- effects: dedupe por chave, retry com backoff, log de causa
+----------------------------------------------------------------
+local Fx = {live = {}, log = {}, seq = 0}
+
+local function fxLog(o, st)
+	table.insert(Fx.log, {id = o.id, key = o.key, cause = o.cause, status = st})
+	if #Fx.log > 200 then table.remove(Fx.log, 1) end
 end
 
-local function P(pair)
-	if type(pair) == "string" then return pair end
-	return pair[S.Lang == "EN" and 2 or 1]
+function Fx._exec(o)
+	if o.dead then return end
+	local ok, err = pcall(o.run)
+	if ok then
+		if o.key and Fx.live[o.key] == o then Fx.live[o.key] = nil end
+		fxLog(o, "ok")
+	elseif o.tries < o.retries then
+		o.tries += 1
+		task.delay(0.4 * 2 ^ (o.tries - 1), function()
+			if not o.dead then Kernel.defer(o.lane, Fx._exec, o) end
+		end)
+	else
+		if o.key and Fx.live[o.key] == o then Fx.live[o.key] = nil end
+		fxLog(o, "falhou: " .. tostring(err))
+	end
+end
+
+function Fx.push(o)
+	Fx.seq += 1
+	o.id = Fx.seq
+	o.tries = 0
+	o.retries = o.retries or 3
+	o.lane = o.lane or "fx"
+	if o.key then
+		local old = Fx.live[o.key]
+		if old then old.dead = true end
+		Fx.live[o.key] = o
+	end
+	Kernel.defer(o.lane, Fx._exec, o)
+	return o.id
+end
+
+----------------------------------------------------------------
+-- animação com prioridade (menor número = mais importante)
+----------------------------------------------------------------
+local Anim = {active = {}}
+
+function Anim.to(obj, props, prio, t)
+	if not obj or not obj:IsDescendantOf(gui) then return end
+	t = t or 0.2
+	if Store.get("ui.reduced") or t <= 0 then
+		for k, v in pairs(props) do obj[k] = v end
+		return
+	end
+	local cur = Anim.active[obj]
+	if cur and cur.prio < prio then return end
+	if cur then cur.tw:Cancel() end
+	local speed = math.max(Store.get("ui.anim") / 10, 0.1)
+	local style = Enum.EasingStyle[Store.get("ui.ease")] or Enum.EasingStyle.Quad
+	local tw = TS:Create(obj, TweenInfo.new(t / speed, style, Enum.EasingDirection.Out), props)
+	Anim.active[obj] = {prio = prio, tw = tw}
+	tw.Completed:Connect(function()
+		local a = Anim.active[obj]
+		if a and a.tw == tw then Anim.active[obj] = nil end
+	end)
+	tw:Play()
+end
+
+function Anim.cancel(obj)
+	local a = Anim.active[obj]
+	if a then
+		a.tw:Cancel()
+		Anim.active[obj] = nil
+	end
+end
+
+----------------------------------------------------------------
+-- cascata de estilo: component > tab > accent > theme > base
+----------------------------------------------------------------
+local Style = {layer = {base = THEMES.Nitro, theme = {}, accent = {}, tab = {}, component = {}}}
+local ORDER = {"component", "tab", "accent", "theme", "base"}
+local PSEUDO = {
+	hover = function(c) return c:Lerp(rgb(255, 255, 255), 0.06) end,
+	active = function(c) return c:Lerp(rgb(0, 0, 0), 0.12) end,
+	focus = function(c) return c end,
+	disabled = function(c) return c:Lerp(rgb(0, 0, 0), 0.45) end,
+	error = function(c) return c:Lerp(rgb(255, 70, 70), 0.5) end,
+}
+
+function Style.get(token, state)
+	local c
+	for _, l in ipairs(ORDER) do
+		local v = Style.layer[l][token]
+		if v ~= nil then c = v break end
+	end
+	if c and state and PSEUDO[state] then c = PSEUDO[state](c) end
+	return c or rgb(255, 0, 255)
+end
+
+local binds = {}
+
+local function bind(inst, prop, token, state)
+	binds[#binds + 1] = {inst = inst, prop = prop, token = token, state = state}
+	inst[prop] = Style.get(token, state)
+	return inst
+end
+
+function Style.apply(instant)
+	for i = #binds, 1, -1 do
+		local b = binds[i]
+		if not b.inst:IsDescendantOf(gui) then
+			table.remove(binds, i)
+		else
+			local v = Style.get(b.token, b.state)
+			if instant then b.inst[b.prop] = v
+			else Anim.to(b.inst, {[b.prop] = v}, 2, 0.3) end
+		end
+	end
+end
+
+local function setThemeLayers()
+	Style.layer.theme = THEMES[Store.get("ui.theme")] or THEMES.Nitro
+	Style.layer.accent = {}
+	if Store.get("ui.accOn") then
+		Style.layer.accent.Accent = rgb(Store.get("ui.accR"), Store.get("ui.accG"), Store.get("ui.accB"))
+	end
+end
+
+local function applyTheme()
+	setThemeLayers()
+	Style.apply(false)
+end
+
+----------------------------------------------------------------
+-- layout: sidebar com limites, conteúdo preenche o resto, cache incremental
+----------------------------------------------------------------
+local Layout = {key = nil, side = 0, content = 0}
+
+function Layout.solve(total, want, minS, maxS, minC)
+	if Store.get("layout.focus") then return 0, total end
+	local key = table.concat({total, want, minS, maxS, minC}, ":")
+	if Layout.key == key then return Layout.side, Layout.content end
+	local side = math.clamp(want, minS, maxS)
+	if total - side < minC then side = math.max(minS, total - minC) end
+	Layout.key, Layout.side, Layout.content = key, side, math.max(total - side, 0)
+	return side, Layout.content
+end
+
+----------------------------------------------------------------
+-- ecs leve: entidades com query
+----------------------------------------------------------------
+local Ecs = {ents = {}}
+
+function Ecs.add(kind, c)
+	c.kind = kind
+	c.error = false
+	Ecs.ents[#Ecs.ents + 1] = c
+	return c
+end
+
+function Ecs.query(pred)
+	local out = {}
+	for _, e in ipairs(Ecs.ents) do
+		if pred(e) then out[#out + 1] = e end
+	end
+	return out
+end
+
+----------------------------------------------------------------
+-- agentes: voto ponderado pra decisão de interface
+----------------------------------------------------------------
+local Agents = {}
+
+function Agents.vote(list)
+	local s, w = 0, 0
+	for _, a in ipairs(list) do
+		s += a.w * a.score()
+		w += a.w
+	end
+	local avg = s / math.max(w, 1)
+	return avg > 0, avg
+end
+
+----------------------------------------------------------------
+-- self-model: afinidade de abas
+----------------------------------------------------------------
+local Model = {uses = {}, total = 0}
+
+function Model.touch(id)
+	Model.uses[id] = (Model.uses[id] or 0) + 1
+	Model.total += 1
+end
+
+function Model.predict()
+	local best, bn = nil, 0
+	for id, n in pairs(Model.uses) do
+		if n > bn then best, bn = id, n end
+	end
+	return best
+end
+
+----------------------------------------------------------------
+-- snapshot com hash + viagem no tempo
+----------------------------------------------------------------
+local Snap = {ring = {}}
+
+local function digest()
+	local keys = {}
+	for k in pairs(Store.data) do keys[#keys + 1] = k end
+	table.sort(keys)
+	local parts = {}
+	for _, k in ipairs(keys) do parts[#parts + 1] = k .. "=" .. tostring(Store.data[k]) end
+	return hash(table.concat(parts, "|"))
+end
+
+function Snap.take()
+	local h = digest()
+	local last = Snap.ring[#Snap.ring]
+	if last and last.h == h then return end
+	table.insert(Snap.ring, {h = h, t = math.floor(now()), data = table.clone(Store.data)})
+	if #Snap.ring > 120 then table.remove(Snap.ring, 1) end
+end
+
+function Snap.restore(back)
+	local s = Snap.ring[#Snap.ring - back]
+	if not s then return false end
+	for k, v in pairs(s.data) do Store.set(k, v, "timetravel") end
+	return true
+end
+
+----------------------------------------------------------------
+-- intents: intenção -> plano -> comandos -> effects
+----------------------------------------------------------------
+local Intent = {defs = {}}
+
+function Intent.define(name, plan) Intent.defs[name] = plan end
+
+function Intent.fire(name, ctx)
+	if not Kernel.flags.intents then return false end
+	local plan = Intent.defs[name]
+	if not plan then return false end
+	local cause = "intent:" .. name
+	for _, step in ipairs(plan(ctx or {})) do
+		Bus.exec(step[1], step[2], cause)
+	end
+	Fx.push({key = "toast." .. name, cause = cause, run = function() Kernel.toast(name) end})
+	return true
+end
+
+Intent.define("ImprovePerformance", function(ctx)
+	local steps = {{"fx.level", 0}, {"ui.anim", 5}}
+	if (ctx.fps or 60) < 40 then steps[#steps + 1] = {"esp.names", false} end
+	return {{"batch", steps}}
+end)
+Intent.define("CleanLayout", function()
+	return {{"batch", {{"ui.scale", 100}, {"ui.trans", 0}, {"layout.focus", false}, {"layout.side", 170}}}}
+end)
+Intent.define("FocusMode", function()
+	return {{"batch", {{"layout.focus", true}, {"ui.trans", 0}}}}
+end)
+Intent.define("PrisonLife", function()
+	return {{"batch", {
+		{"aim.part", "Head"}, {"aim.fov", 150}, {"aim.smooth", 4},
+		{"aim.team", true}, {"aim.wall", true}, {"aim.predict", false},
+	}}}
+end)
+
+----------------------------------------------------------------
+-- contratos de módulo (fail-fast, só derruba o módulo)
+----------------------------------------------------------------
+local ITAB = {name = "ITab", api = "1.0.0", methods = {"render"}}
+local Contract = {}
+
+function Contract.check(mod, spec)
+	if type(mod) ~= "table" or not mod.id then error("módulo sem id", 0) end
+	if mod.api and mod.api:match("^(%d+)") ~= spec.api:match("^(%d+)") then
+		error(("%s: api %s incompatível com %s"):format(spec.name, mod.api, spec.api), 0)
+	end
+	for _, m in ipairs(spec.methods) do
+		if type(mod[m]) ~= "function" then error(("%s: falta %s"):format(spec.name, m), 0) end
+	end
+	return mod
 end
 
 ----------------------------------------------------------------
 -- gui root
 ----------------------------------------------------------------
-local gui = Instance.new("ScreenGui")
-gui.Name = "NitroPlusV3"
+gui = Instance.new("ScreenGui")
+gui.Name = "NitroPlusV4"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-do
-	local targets = {
-		function() return gethui and gethui() end,
-		function() return game:GetService("CoreGui") end,
-		function() return lp:WaitForChild("PlayerGui") end,
-	}
-	for _, f in ipairs(targets) do
-		local ok, p = pcall(f)
-		if ok and p then
-			pcall(function() gui.Parent = p end)
-			if gui.Parent == p then break end
-		end
-	end
+if not pcall(function() gui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end) or not gui.Parent then
+	gui.Parent = lp:WaitForChild("PlayerGui")
 end
 
-----------------------------------------------------------------
--- theme / font / i18n binding
-----------------------------------------------------------------
-local themed, fonted, hooks, i18n = {}, {}, {}, {}
+local I18N, fonted = {}, {}
+local function isEN() return Store.get("ui.lang") == "EN" end
 
-local function col(key)
-	if key == "Accent" and S.Accent then return rgb(S.Accent[1], S.Accent[2], S.Accent[3]) end
-	return Themes[S.Theme][key]
-end
-
-local function dur(base) return base / math.max(S.Anim / 10, 0.1) end
-
-local function tween(inst, props, t)
-	if S.Reduced then
-		for k, v in pairs(props) do inst[k] = v end
-		return
-	end
-	local style = Enum.EasingStyle[S.Ease] or Enum.EasingStyle.Quad
-	TweenService:Create(inst, TweenInfo.new(dur(t or 0.2), style, Enum.EasingDirection.Out), props):Play()
-end
-
-local function bind(inst, prop, key)
-	inst[prop] = col(key)
-	themed[#themed + 1] = {inst, prop, key}
-	return inst
-end
-
-local function regFont(inst)
-	inst.Font = Fonts[S.Font]
-	fonted[#fonted + 1] = inst
-end
-
-local function tx(obj, pair)
-	i18n[#i18n + 1] = {obj, pair}
-	obj.Text = P(pair)
+local function L(obj, pt, en)
+	I18N[#I18N + 1] = {obj = obj, pt = pt, en = en}
+	obj.Text = isEN() and en or pt
 	return obj
 end
 
-local function applyTheme()
-	for i = #themed, 1, -1 do
-		local e = themed[i]
-		if not e[1]:IsDescendantOf(gui) then table.remove(themed, i)
-		else tween(e[1], {[e[2]] = col(e[3])}, 0.35) end
+local function applyLang()
+	for i = #I18N, 1, -1 do
+		local e = I18N[i]
+		if e.obj:IsDescendantOf(gui) then e.obj.Text = isEN() and e.en or e.pt
+		else table.remove(I18N, i) end
 	end
-	for _, h in ipairs(hooks) do pcall(h) end
+end
+
+local function regFont(o)
+	fonted[#fonted + 1] = o
+	o.Font = FONTS[Store.get("ui.font")] or Enum.Font.Gotham
 end
 
 local function applyFont()
 	for i = #fonted, 1, -1 do
 		local o = fonted[i]
-		if not o:IsDescendantOf(gui) then table.remove(fonted, i)
-		else o.Font = Fonts[S.Font] end
+		if o:IsDescendantOf(gui) then o.Font = FONTS[Store.get("ui.font")] or Enum.Font.Gotham
+		else table.remove(fonted, i) end
 	end
 end
 
-local function applyLang()
-	for i = #i18n, 1, -1 do
-		local e = i18n[i]
-		if not e[1]:IsDescendantOf(gui) then table.remove(i18n, i)
-		else e[1].Text = P(e[2]) end
-	end
-end
-
-----------------------------------------------------------------
--- builders
-----------------------------------------------------------------
 local function make(class, props, parent)
 	local i = Instance.new(class)
 	if i:IsA("GuiObject") then i.BorderSizePixel = 0 end
@@ -198,9 +625,9 @@ end
 
 local function corner(p, r) return make("UICorner", {CornerRadius = UDim.new(0, r or 8)}, p) end
 
-local function stroke(p, key, th, tr)
+local function stroke(p, token, th, tr)
 	local s = make("UIStroke", {Thickness = th or 1, Transparency = tr or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, p)
-	bind(s, "Color", key or "Stroke")
+	bind(s, "Color", token)
 	return s
 end
 
@@ -211,679 +638,697 @@ local function pad(p, l, t, r, b)
 	}, p)
 end
 
-local function label(parent, pair, size, key, props)
-	local l = make("TextLabel", {
+local function lbl(parent, pair, size, token, props)
+	local t = make("TextLabel", {
 		BackgroundTransparency = 1, TextSize = size,
 		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Center,
 		Size = UDim2.new(1, 0, 0, size + 4),
 	})
-	for k, v in pairs(props or {}) do l[k] = v end
-	l.Parent = parent
-	if key then bind(l, "TextColor3", key) end
-	regFont(l)
-	if type(pair) == "table" then tx(l, pair) else l.Text = tostring(pair or "") end
-	return l
+	for k, v in pairs(props or {}) do t[k] = v end
+	t.Parent = parent
+	if token then bind(t, "TextColor3", token) end
+	regFont(t)
+	if type(pair) == "table" then L(t, pair[1], pair[2])
+	else t.Text = tostring(pair or "") end
+	return t
 end
 
-local click = make("Sound", {SoundId = DEF_SND, Volume = S.Vol / 100}, gui)
+local click = make("Sound", {SoundId = "rbxassetid://6895079853"}, gui)
+local PACKS = {Click = {1, 1}, Soft = {0.7, 0.6}, Pop = {1.5, 1}, Tick = {2, 0.4}}
+
 local function sfx()
-	if not S.Sounds then return end
-	local p = Packs[S.Pack] or Packs.Click
-	click.SoundId = (S.SndId ~= "" and S.SndId) or DEF_SND
-	click.Volume = (S.Vol / 100) * p.v
-	click.PlaybackSpeed = p.s
+	if not Store.get("ui.sounds") then return end
+	local p = PACKS[Store.get("ui.pack")] or PACKS.Click
+	click.Volume = Store.get("ui.vol") / 100 * p[2]
+	click.PlaybackSpeed = p[1]
 	pcall(function() click:Play() end)
 end
 
-local function isPress(i)
-	return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
-end
-
-local function draggable(handle, target, getScale)
-	local dragging, startIn, startPos, moved = false, nil, nil, false
-	handle.InputBegan:Connect(function(i)
-		if isPress(i) then dragging, moved, startIn, startPos = true, false, i.Position, target.Position end
-	end)
-	track(UIS.InputChanged:Connect(function(i)
-		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-			local d = i.Position - startIn
-			if d.Magnitude > 5 then moved = true end
-			local s = getScale()
-			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X / s, startPos.Y.Scale, startPos.Y.Offset + d.Y / s)
-		end
-	end))
-	track(UIS.InputEnded:Connect(function(i) if isPress(i) then dragging = false end end))
-	return function() return moved end
-end
-
 ----------------------------------------------------------------
--- window
+-- janela
 ----------------------------------------------------------------
-local Window = {Tabs = {}, TabList = {}, Current = nil}
-
-local Main = make("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(660, 400), ClipsDescendants = true}, gui)
+local Main = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(640, 400), ClipsDescendants = true,
+}, gui)
 bind(Main, "BackgroundColor3", "Bg")
 corner(Main, 12)
 stroke(Main, "Stroke", 1, 0.1)
-local scaler = make("UIScale", {Scale = S.Scale}, Main)
+local scaler = make("UIScale", {Scale = Store.get("ui.scale") / 100}, Main)
 
-local Side = make("Frame", {Size = UDim2.new(0, 180, 1, 0)}, Main)
+local Side = make("Frame", {Size = UDim2.fromOffset(180, 400)}, Main)
 bind(Side, "BackgroundColor3", "Side")
 corner(Side, 12)
-local sideFill = make("Frame", {Size = UDim2.new(0, 14, 1, 0), Position = UDim2.new(1, -14, 0, 0)}, Side)
-bind(sideFill, "BackgroundColor3", "Side")
 
-local logo = make("Frame", {Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(14, 14)}, Side)
+local header = make("Frame", {Name = "Header", Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1}, Side)
+local logo = make("Frame", {Size = UDim2.fromOffset(30, 30), Position = UDim2.fromOffset(14, 11)}, header)
 bind(logo, "BackgroundColor3", "Accent")
 corner(logo, 8)
-label(logo, "N", 16, "Bg", {Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center})
-
-local titleRow = make("Frame", {Position = UDim2.fromOffset(52, 12), Size = UDim2.new(1, -58, 0, 16), BackgroundTransparency = 1}, Side)
-make("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, titleRow)
-label(titleRow, "NITRO HUB", 14, "Text", {AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0)})
-local plusPill = make("Frame", {Size = UDim2.fromOffset(34, 14), LayoutOrder = 2}, titleRow)
-bind(plusPill, "BackgroundColor3", "Accent")
-corner(plusPill, 7)
-label(plusPill, "PLUS", 9, "Bg", {Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center})
-
-local subtitle = label(Side, {"carregando...", "loading..."}, 10, "Sub", {Position = UDim2.fromOffset(52, 29), Size = UDim2.new(1, -58, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd})
+lbl(logo, "N", 16, "Bg", {Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center})
+lbl(header, "NITRO HUB", 14, "Text", {Position = UDim2.fromOffset(52, 10), Size = UDim2.new(1, -58, 0, 18)})
+local subtitle = lbl(header, {"carregando...", "loading..."}, 10, "Sub", {
+	Position = UDim2.fromOffset(52, 29), Size = UDim2.new(1, -58, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd,
+})
 
 local tabList = make("ScrollingFrame", {
-	Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, 0, 1, -120), BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 1, -116), BackgroundTransparency = 1,
 	ScrollBarThickness = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
 }, Side)
 make("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, tabList)
 pad(tabList, 8, 4, 8, 4)
 
-local prof = make("Frame", {Position = UDim2.new(0, 8, 1, -54), Size = UDim2.new(1, -16, 0, 46)}, Side)
+local prof = make("Frame", {Position = UDim2.new(0, 8, 1, -56), Size = UDim2.new(1, -16, 0, 48)}, Side)
 bind(prof, "BackgroundColor3", "Card")
 corner(prof, 10)
 stroke(prof, "Stroke", 1, 0.3)
-local avatar = make("ImageLabel", {Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(7, 7), Image = ""}, prof)
+local avatar = make("ImageLabel", {Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOffset(8, 8)}, prof)
 bind(avatar, "BackgroundColor3", "Elem")
 corner(avatar, 16)
-local statusDot = make("Frame", {Size = UDim2.fromOffset(10, 10), Position = UDim2.fromOffset(29, 29)}, prof)
-corner(statusDot, 5)
-local nameL = label(prof, "", 12, "Text", {Position = UDim2.fromOffset(46, 7), Size = UDim2.new(1, -66, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd})
-local tagL = label(prof, "", 10, "Sub", {Position = UDim2.fromOffset(46, 24), Size = UDim2.new(1, -66, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd})
-local profBtn = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, prof)
+local dot = make("Frame", {Size = UDim2.fromOffset(10, 10), Position = UDim2.fromOffset(29, 29)}, prof)
+corner(dot, 5)
+local nameL = lbl(prof, "", 12, "Text", {Position = UDim2.fromOffset(48, 8), Size = UDim2.new(1, -58, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd})
+local tagL = lbl(prof, "", 10, "Sub", {Position = UDim2.fromOffset(48, 25), Size = UDim2.new(1, -58, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd})
 
-local function loadAvatar(uid)
+local STATUS_COL = {Online = rgb(74, 222, 128), Away = rgb(250, 204, 21), Busy = rgb(248, 113, 113)}
+
+local function refreshProfile()
+	nameL.Text = Store.get("prof.name")
+	tagL.Text = Store.get("prof.tag")
+	dot.BackgroundColor3 = STATUS_COL[Store.get("prof.status")] or STATUS_COL.Online
+end
+
+local function loadAvatar()
 	task.spawn(function()
 		local ok, img = pcall(function()
-			return Players:GetUserThumbnailAsync(uid, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+			return Players:GetUserThumbnailAsync(lp.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
 		end)
 		if ok and img then avatar.Image = img end
 	end)
 end
 
-local Content = make("Frame", {Position = UDim2.fromOffset(180, 0), Size = UDim2.new(1, -180, 1, 0), BackgroundTransparency = 1}, Main)
-local Top = make("Frame", {Size = UDim2.new(1, 0, 0, 50), BackgroundTransparency = 1}, Content)
-local pageTitle = label(Top, "", 16, "Text", {Position = UDim2.fromOffset(18, 0), Size = UDim2.new(0, 170, 1, 0)})
+local Content = make("Frame", {Position = UDim2.fromOffset(180, 0), Size = UDim2.fromOffset(460, 400), BackgroundTransparency = 1}, Main)
+local Top = make("Frame", {Name = "Top", Size = UDim2.new(1, 0, 0, 50), BackgroundTransparency = 1}, Content)
+local pageTitle = lbl(Top, "", 16, "Text", {Position = UDim2.fromOffset(18, 0), Size = UDim2.new(0, 170, 1, 0)})
 
-local function topBtn(txt, xoff)
-	local b = make("TextButton", {Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, xoff, 0.5, -14), Text = txt, TextSize = 16, AutoButtonColor = false}, Top)
-	bind(b, "BackgroundColor3", "Elem"); bind(b, "TextColor3", "Text")
-	corner(b, 7); regFont(b)
+local function topBtn(txt, x)
+	local b = make("TextButton", {Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, x, 0.5, -14), Text = txt, TextSize = 16, AutoButtonColor = false}, Top)
+	bind(b, "BackgroundColor3", "Elem")
+	bind(b, "TextColor3", "Text")
+	corner(b, 7)
+	regFont(b)
 	return b
 end
-local closeB = topBtn("×", -42)
-local miniB = topBtn("–", -76)
-
-local search = make("TextBox", {
-	Size = UDim2.fromOffset(120, 28), Position = UDim2.new(1, -206, 0.5, -14), Text = "", PlaceholderText = "buscar...",
-	TextSize = 12, ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left,
-}, Top)
-bind(search, "BackgroundColor3", "Elem"); bind(search, "TextColor3", "Text"); bind(search, "PlaceholderColor3", "Sub")
-corner(search, 7); pad(search, 10, 0, 8, 0); regFont(search)
+local closeB, miniB = topBtn("×", -42), topBtn("–", -76)
 
 local Pages = make("Frame", {Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 1, -50), BackgroundTransparency = 1, ClipsDescendants = true}, Content)
-draggable(Top, Main, function() return scaler.Scale end)
 
-local notifHolder = make("Frame", {
-	AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.new(0, 280, 1, -32), BackgroundTransparency = 1,
-}, gui)
-make("UIListLayout", {Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder}, notifHolder)
+local function draggable(handle, target)
+	local dragging, startIn, startPos = false, nil, nil
+	handle.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			dragging, startIn, startPos = true, i.Position, target.Position
+		end
+	end)
+	track(UIS.InputChanged:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			local d = i.Position - startIn
+			local s = scaler.Scale
+			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X / s, startPos.Y.Scale, startPos.Y.Offset + d.Y / s)
+		end
+	end))
+	track(UIS.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = false end
+	end))
+end
+draggable(Top, Main)
 
-function Window:Notify(o)
-	local wrap = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1}, notifHolder)
-	local n = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.new(1, 60, 0, 0)}, wrap)
-	bind(n, "BackgroundColor3", "Card"); corner(n, 9); stroke(n, "Stroke", 1, 0.2)
-	local bar = make("Frame", {Size = UDim2.new(0, 3, 1, -16), Position = UDim2.fromOffset(8, 8)}, n)
-	bind(bar, "BackgroundColor3", "Accent"); corner(bar, 2)
-	pad(n, 20, 10, 12, 10)
-	make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, n)
-	label(n, o.Title or "Nitro", 13, "Text", {Size = UDim2.new(1, 0, 0, 16)})
-	label(n, o.Content or "", 12, "Sub", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top})
-	tween(n, {Position = UDim2.new(0, 0, 0, 0)}, 0.3)
-	task.delay(o.Duration or 4, function()
-		if not n.Parent then return end
-		tween(n, {Position = UDim2.new(1, 60, 0, 0)}, 0.25)
-		task.wait(S.Reduced and 0 or dur(0.27))
-		wrap:Destroy()
+local function applyLayout()
+	local side, content = Layout.solve(640, Store.get("layout.side"), 120, 220, 360)
+	Side.Visible = side > 0
+	Side.Size = UDim2.fromOffset(side, 400)
+	Content.Position = UDim2.fromOffset(side, 0)
+	Content.Size = UDim2.fromOffset(content, 400)
+end
+
+local function applyLook()
+	local tr = Store.get("ui.trans") / 100
+	Main.BackgroundTransparency = tr
+	Side.BackgroundTransparency = tr
+	scaler.Scale = Store.get("ui.scale") / 100
+end
+
+----------------------------------------------------------------
+-- toasts
+----------------------------------------------------------------
+local toastHolder = make("Frame", {AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromOffset(260, 300), BackgroundTransparency = 1}, gui)
+make("UIListLayout", {Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Bottom, SortOrder = Enum.SortOrder.LayoutOrder}, toastHolder)
+
+function Kernel.toast(msg, title)
+	local f = make("Frame", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = UDim2.fromOffset(40, 0)}, toastHolder)
+	bind(f, "BackgroundColor3", "Card")
+	corner(f, 9)
+	stroke(f, "Stroke", 1, 0.2)
+	pad(f, 12, 8, 12, 8)
+	make("UIListLayout", {Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder}, f)
+	lbl(f, title or "Nitro", 13, "Text", {Size = UDim2.new(1, 0, 0, 16)})
+	lbl(f, msg or "", 12, "Sub", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true})
+	Anim.to(f, {Position = UDim2.fromOffset(0, 0)}, 1, 0.25)
+	task.delay(3, function()
+		if f.Parent then
+			Anim.to(f, {BackgroundTransparency = 1}, 1, 0.2)
+			task.wait(0.25)
+			f:Destroy()
+		end
 	end)
 end
 
 ----------------------------------------------------------------
--- tab + elements
+-- controles (cada um vira entidade do ecs)
 ----------------------------------------------------------------
-local Tab = {}
-Tab.__index = Tab
+local orders = setmetatable({}, {__mode = "k"})
+local function ord(page)
+	orders[page] = (orders[page] or 0) + 1
+	return orders[page]
+end
 
-local function card(tab, h, pair)
-	tab.n += 1
-	local f = make("Frame", {Size = UDim2.new(1, 0, 0, h), LayoutOrder = tab.n}, tab.page)
-	bind(f, "BackgroundColor3", "Elem"); corner(f, 8); stroke(f, "Stroke", 1, 0.45)
-	tab.items[#tab.items + 1] = {frame = f, pair = pair or {"", ""}}
+local function row(page, h)
+	local f = make("Frame", {Size = UDim2.new(1, 0, 0, h), LayoutOrder = ord(page)}, page)
+	bind(f, "BackgroundColor3", "Elem")
+	corner(f, 8)
+	stroke(f, "Stroke", 1, 0.45)
 	return f
 end
 
-local function hover(btn, frame)
-	btn.MouseEnter:Connect(function() tween(frame, {BackgroundColor3 = col("Stroke")}, 0.12) end)
-	btn.MouseLeave:Connect(function() tween(frame, {BackgroundColor3 = col("Elem")}, 0.12) end)
+local function hoverable(b, f)
+	b.MouseEnter:Connect(function() Anim.to(f, {BackgroundColor3 = Style.get("Elem", "hover")}, 2, 0.12) end)
+	b.MouseLeave:Connect(function() Anim.to(f, {BackgroundColor3 = Style.get("Elem")}, 2, 0.12) end)
 end
 
-function Tab:Section(pair)
-	self.n += 1
-	local f = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = self.n}, self.page)
+local function sec(page, pair)
+	local f = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, LayoutOrder = ord(page)}, page)
 	local d = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(0, 3, 0.5, -3), Rotation = 45}, f)
 	bind(d, "BackgroundColor3", "Accent")
-	local l = label(f, pair, 11, "Sub", {Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0)})
-	self.items[#self.items + 1] = {frame = f, pair = pair, section = true}
-	return l
+	lbl(f, pair, 11, "Sub", {Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -18, 1, 0)})
 end
 
-function Tab:Banner(pair, subPair)
-	local f = card(self, 96, nil)
-	f.ClipsDescendants = true
-	local g = make("UIGradient", {Rotation = 0}, f)
-	local function paint() g.Color = ColorSequence.new(col("Accent"), col("Elem")) end
-	paint(); hooks[#hooks + 1] = paint
-	task.spawn(function()
-		while alive and f.Parent do
-			TweenService:Create(g, TweenInfo.new(6, Enum.EasingStyle.Linear), {Rotation = g.Rotation + 360}):Play()
-			task.wait(6)
-		end
-	end)
-	local t = label(f, pair, 20, nil, {Position = UDim2.fromOffset(18, 18), Size = UDim2.new(1, -36, 0, 26), TextColor3 = Color3.new(1, 1, 1)})
-	label(f, subPair, 12, nil, {Position = UDim2.fromOffset(18, 50), Size = UDim2.new(1, -36, 0, 18), TextColor3 = Color3.new(1, 1, 1), TextTransparency = 0.15})
-	return t
-end
-
-function Tab:Paragraph(o)
-	local f = card(self, 0, o.Name)
-	f.AutomaticSize = Enum.AutomaticSize.Y
-	pad(f, 12, 10, 12, 10)
-	make("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, f)
-	label(f, o.Name, 13, "Text", {Size = UDim2.new(1, 0, 0, 18)})
-	label(f, o.Body, 12, "Sub", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top})
-end
-
-function Tab:Stat(pair, value)
-	local f = card(self, 32, pair)
-	label(f, pair, 12, "Sub", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.5, -12, 1, 0)})
-	local v = label(f, tostring(value), 12, "Text", {Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -12, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd})
-	return function(t) v.Text = tostring(t) end
-end
-
-function Tab:Button(o)
-	local f = card(self, 38, o.Name)
-	label(f, o.Name, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -40, 1, 0)})
-	label(f, "›", 18, "Accent", {Position = UDim2.new(1, -26, 0, 0), Size = UDim2.fromOffset(16, 38), TextXAlignment = Enum.TextXAlignment.Center})
-	local b = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
-	hover(b, f)
-	b.Activated:Connect(function() sfx(); if o.Callback then task.spawn(pcall, o.Callback) end end)
-	return b
-end
-
-function Tab:Toggle(o)
-	local f = card(self, 38, o.Name)
-	label(f, o.Name, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -70, 1, 0)})
+local function toggle(page, pair, key, cb)
+	local f = row(page, 38)
+	lbl(f, pair, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -70, 1, 0)})
 	local trk = make("Frame", {Size = UDim2.fromOffset(40, 20), Position = UDim2.new(1, -52, 0.5, -10)}, f)
 	corner(trk, 10)
-	local knob = make("Frame", {Size = UDim2.fromOffset(14, 14), BackgroundColor3 = Color3.new(1, 1, 1)}, trk)
+	local knob = make("Frame", {Size = UDim2.fromOffset(14, 14), Position = UDim2.fromOffset(3, 3), BackgroundColor3 = Color3.new(1, 1, 1)}, trk)
 	corner(knob, 7)
-	local obj = {Value = o.Default == true}
-	local function render(instant)
-		local c = obj.Value and col("Accent") or col("Stroke")
-		local p = obj.Value and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3)
-		if instant then trk.BackgroundColor3 = c; knob.Position = p
-		else tween(trk, {BackgroundColor3 = c}, 0.18); tween(knob, {Position = p}, 0.18) end
+	local ent = Ecs.add("toggle", {key = key})
+	local function show(v, inst)
+		local c = Style.get(v and "Accent" or "Stroke")
+		local p = v and UDim2.fromOffset(23, 3) or UDim2.fromOffset(3, 3)
+		if inst then
+			trk.BackgroundColor3 = c
+			knob.Position = p
+		else
+			Anim.to(trk, {BackgroundColor3 = c}, 2, 0.18)
+			Anim.to(knob, {Position = p}, 2, 0.18)
+		end
 	end
-	render(true)
-	hooks[#hooks + 1] = function() render(false) end
-	function obj:Set(v, silent)
-		obj.Value = v and true or false
-		render(false)
-		if not silent and o.Callback then task.spawn(pcall, o.Callback, obj.Value) end
-	end
+	Store.on(key, function(v) show(v, false) end)
+	show(Store.get(key), true)
 	local b = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
-	hover(b, f)
-	b.Activated:Connect(function() sfx(); obj:Set(not obj.Value) end)
-	if obj.Value and o.Callback then task.defer(pcall, o.Callback, true) end
-	return obj
-end
-
-function Tab:Slider(o)
-	local f = card(self, 54, o.Name)
-	local step = o.Step or 1
-	label(f, o.Name, 13, "Text", {Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.6, -12, 0, 18)})
-	local vl = label(f, "", 12, "Accent", {Position = UDim2.new(0.6, 0, 0, 6), Size = UDim2.new(0.4, -12, 0, 18), TextXAlignment = Enum.TextXAlignment.Right})
-	local bar = make("Frame", {Position = UDim2.new(0, 12, 0, 36), Size = UDim2.new(1, -24, 0, 6)}, f)
-	bind(bar, "BackgroundColor3", "Stroke"); corner(bar, 3)
-	local fill = make("Frame", {Size = UDim2.fromScale(0, 1)}, bar)
-	bind(fill, "BackgroundColor3", "Accent"); corner(fill, 3)
-	make("Frame", {Size = UDim2.fromOffset(12, 12), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(1, 0.5), BackgroundColor3 = Color3.new(1, 1, 1)}, fill)
-	local obj = {Value = o.Default or o.Min}
-	local function setAlpha(a, silent)
-		a = math.clamp(a, 0, 1)
-		local v = o.Min + (o.Max - o.Min) * a
-		v = math.clamp(math.floor(v / step + 0.5) * step, o.Min, o.Max)
-		if step < 1 then v = tonumber(string.format("%.2f", v)) end
-		obj.Value = v
-		fill.Size = UDim2.fromScale((v - o.Min) / (o.Max - o.Min), 1)
-		vl.Text = tostring(v) .. (o.Suffix or "")
-		if not silent and o.Callback then task.spawn(pcall, o.Callback, v) end
-	end
-	function obj:Set(v, silent) setAlpha((v - o.Min) / (o.Max - o.Min), silent) end
-	setAlpha((obj.Value - o.Min) / (o.Max - o.Min), true)
-	local hit = make("TextButton", {Position = UDim2.new(0, 12, 0, 28), Size = UDim2.new(1, -24, 0, 22), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
-	local dragging = false
-	local function fromInput(i) setAlpha((i.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X) end
-	hit.InputBegan:Connect(function(i) if isPress(i) then dragging = true; fromInput(i) end end)
-	track(UIS.InputChanged:Connect(function(i)
-		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then fromInput(i) end
-	end))
-	track(UIS.InputEnded:Connect(function(i)
-		if isPress(i) and dragging then dragging = false; sfx() end
-	end))
-	return obj
-end
-
-function Tab:Cycle(o)
-	local f = card(self, 38, o.Name)
-	label(f, o.Name, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.5, -12, 1, 0)})
-	local v = label(f, "", 12, "Accent", {Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -30, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd})
-	label(f, "›", 18, "Sub", {Position = UDim2.new(1, -26, 0, 0), Size = UDim2.fromOffset(16, 38), TextXAlignment = Enum.TextXAlignment.Center})
-	local obj = {Value = o.Default or o.Options[1]}
-	local idx = table.find(o.Options, obj.Value) or 1
-	function obj:Set(x, silent)
-		obj.Value = x
-		idx = table.find(o.Options, x) or 1
-		v.Text = tostring(x)
-		if not silent and o.Callback then task.spawn(pcall, o.Callback, x) end
-	end
-	v.Text = tostring(obj.Value)
-	local b = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
-	hover(b, f)
+	hoverable(b, f)
 	b.Activated:Connect(function()
 		sfx()
-		idx = idx % #o.Options + 1
-		obj:Set(o.Options[idx])
+		local ok = pcall(Bus.exec, "set", {k = key, v = not Store.get(key)}, "ui")
+		ent.error = not ok
+		if cb then Kernel.run("ui.cb", cb, Store.get(key)) end
 	end)
-	return obj
+	return ent
 end
 
-function Tab:Input(o)
-	local f = card(self, 38, o.Name)
-	label(f, o.Name, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.45, -12, 1, 0)})
+local function slider(page, pair, key, mn, mx, step, suffix, cb)
+	local f = row(page, 54)
+	lbl(f, pair, 13, "Text", {Position = UDim2.fromOffset(12, 6), Size = UDim2.new(0.6, -12, 0, 18)})
+	local vl = lbl(f, "", 12, "Accent", {Position = UDim2.new(0.6, 0, 0, 6), Size = UDim2.new(0.4, -12, 0, 18), TextXAlignment = Enum.TextXAlignment.Right})
+	local bar = make("Frame", {Position = UDim2.new(0, 12, 0, 36), Size = UDim2.new(1, -24, 0, 6)}, f)
+	corner(bar, 3)
+	bind(bar, "BackgroundColor3", "Stroke")
+	local fill = make("Frame", {Size = UDim2.fromScale(0, 1)}, bar)
+	corner(fill, 3)
+	bind(fill, "BackgroundColor3", "Accent")
+	local function show(v, inst)
+		vl.Text = tostring(v) .. (suffix or "")
+		local goal = UDim2.fromScale((v - mn) / (mx - mn), 1)
+		if inst then fill.Size = goal else Anim.to(fill, {Size = goal}, 2, 0.12) end
+	end
+	Store.on(key, function(v)
+		show(v, false)
+		if cb then Kernel.run("ui.cb", cb, v) end
+	end)
+	show(Store.get(key), true)
+	local hit = make("TextButton", {Position = UDim2.new(0, 12, 0, 28), Size = UDim2.new(1, -24, 0, 22), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
+	local drag = false
+	local function fromX(x)
+		local a = math.clamp((x - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+		local v = mn + (mx - mn) * a
+		v = math.floor(v / step + 0.5) * step
+		Bus.exec("set", {k = key, v = math.clamp(v, mn, mx)}, "ui", "slider:" .. key)
+	end
+	hit.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			drag = true
+			fromX(i.Position.X)
+		end
+	end)
+	track(UIS.InputChanged:Connect(function(i)
+		if drag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+			fromX(i.Position.X)
+		end
+	end))
+	track(UIS.InputEnded:Connect(function(i)
+		if drag and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+			drag = false
+			sfx()
+		end
+	end))
+end
+
+local function cycle(page, pair, key, opts, cb)
+	local f = row(page, 38)
+	lbl(f, pair, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.5, -12, 1, 0)})
+	local v = lbl(f, "", 12, "Accent", {Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -34, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd})
+	lbl(f, "›", 18, "Sub", {Position = UDim2.new(1, -26, 0, 0), Size = UDim2.fromOffset(16, 38), TextXAlignment = Enum.TextXAlignment.Center})
+	Store.on(key, function(x)
+		v.Text = tostring(x)
+		if cb then Kernel.run("ui.cb", cb, x) end
+	end)
+	v.Text = tostring(Store.get(key))
+	local b = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
+	hoverable(b, f)
+	b.Activated:Connect(function()
+		sfx()
+		local i = table.find(opts, Store.get(key)) or 0
+		Bus.exec("set", {k = key, v = opts[i % #opts + 1]}, "ui")
+	end)
+end
+
+local function button(page, pair, fn)
+	local f = row(page, 38)
+	lbl(f, pair, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -40, 1, 0)})
+	lbl(f, "›", 18, "Accent", {Position = UDim2.new(1, -26, 0, 0), Size = UDim2.fromOffset(16, 38), TextXAlignment = Enum.TextXAlignment.Center})
+	local b = make("TextButton", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, f)
+	hoverable(b, f)
+	b.Activated:Connect(function()
+		sfx()
+		Kernel.run("ui.btn", fn)
+	end)
+end
+
+local function stat(page, pair)
+	local f = row(page, 32)
+	lbl(f, pair, 12, "Sub", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.5, -12, 1, 0)})
+	local v = lbl(f, "-", 12, "Text", {Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.5, -12, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd})
+	return function(x) v.Text = tostring(x) end
+end
+
+local function input(page, pair, key, ph)
+	local f = row(page, 38)
+	lbl(f, pair, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0.42, -12, 1, 0)})
 	local tb = make("TextBox", {
-		Size = UDim2.new(0.55, -20, 0, 26), Position = UDim2.new(0.45, 8, 0.5, -13), Text = o.Default or "",
-		PlaceholderText = o.Placeholder or "", TextSize = 12, ClearTextOnFocus = false,
-		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+		Size = UDim2.new(0.58, -20, 0, 26), Position = UDim2.new(0.42, 8, 0.5, -13),
+		Text = tostring(Store.get(key) or ""), PlaceholderText = ph or "", TextSize = 12,
+		ClearTextOnFocus = false, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 	}, f)
-	bind(tb, "BackgroundColor3", "Card"); bind(tb, "TextColor3", "Text"); bind(tb, "PlaceholderColor3", "Sub")
-	corner(tb, 6); stroke(tb, "Stroke", 1, 0.4); pad(tb, 8, 0, 8, 0); regFont(tb)
+	bind(tb, "BackgroundColor3", "Card")
+	bind(tb, "TextColor3", "Text")
+	bind(tb, "PlaceholderColor3", "Sub")
+	corner(tb, 6)
+	pad(tb, 8, 0, 8, 0)
+	regFont(tb)
 	tb.FocusLost:Connect(function(enter)
-		if enter and o.Callback then task.spawn(pcall, o.Callback, tb.Text) end
+		if enter and tb.Text ~= "" then Bus.exec("set", {k = key, v = tb.Text}, "ui") end
 	end)
 	return tb
 end
 
-function Tab:Keybind(o)
-	local f = card(self, 38, o.Name)
-	label(f, o.Name, 13, "Text", {Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -110, 1, 0)})
-	local b = make("TextButton", {Size = UDim2.fromOffset(84, 24), Position = UDim2.new(1, -96, 0.5, -12), TextSize = 11, AutoButtonColor = false, Text = ""}, f)
-	bind(b, "BackgroundColor3", "Card"); bind(b, "TextColor3", "Accent"); corner(b, 6); stroke(b, "Stroke", 1, 0.4); regFont(b)
-	local value = o.Default
-	local listening = false
-	local function show() b.Text = listening and "..." or value.Name end
-	show()
-	b.Activated:Connect(function() sfx(); listening = true; show() end)
-	track(UIS.InputBegan:Connect(function(i)
-		if listening and i.UserInputType == Enum.UserInputType.Keyboard then
-			listening = false
-			if i.KeyCode ~= Enum.KeyCode.Escape then
-				value = i.KeyCode
-				if o.Changed then pcall(o.Changed, i.KeyCode) end
-			end
-			show()
-		end
-	end))
+----------------------------------------------------------------
+-- abas (contrato ITab)
+----------------------------------------------------------------
+local tabs, tabActive = {}, nil
+local SET = {}
+local PN = {manual = false, fps = 60}
+
+local function updateTitle()
+	if tabActive then pageTitle.Text = isEN() and tabActive.name[2] or tabActive.name[1] end
 end
 
-search:GetPropertyChangedSignal("Text"):Connect(function()
-	local cur = Window.Current
-	if not cur then return end
-	local q = string.lower(search.Text)
-	for _, it in ipairs(cur.items) do
-		if q == "" then it.frame.Visible = true
-		elseif it.section then it.frame.Visible = false
-		else it.frame.Visible = string.find(string.lower(P(it.pair)), q, 1, true) ~= nil end
+local function refreshTabs()
+	local pred = Model.predict()
+	for _, t in ipairs(tabs) do
+		local act = tabActive == t
+		Anim.to(t._btn, {BackgroundTransparency = act and 0 or 1}, 2, 0.2)
+		Anim.to(t._bar, {BackgroundTransparency = act and 0 or 1}, 2, 0.2)
+		Anim.to(t._ic, {TextColor3 = Style.get(act and "Accent" or "Sub")}, 2, 0.2)
+		Anim.to(t._nm, {TextColor3 = Style.get(act and "Text" or "Sub")}, 2, 0.2)
+		t._dot.Visible = (pred == t.id and Model.total >= 10)
 	end
-end)
-
-local function openTab(tab)
-	if Window.Current == tab then return end
-	local old = Window.Current
-	if old then old.page.Visible = false; old.active = false; old.refresh() end
-	Window.Current = tab
-	tab.active = true; tab.refresh()
-	search.Text = ""
-	for _, it in ipairs(tab.items) do it.frame.Visible = true end
-	pageTitle.Text = P(tab.pair)
-	tab.page.Position = UDim2.fromOffset(18, 0)
-	tab.page.Visible = true
-	tween(tab.page, {Position = UDim2.fromOffset(0, 0)}, 0.25)
 end
 
-function Window:Tab(pair, icon)
-	local tab = setmetatable({pair = pair, items = {}, n = 0, active = false}, Tab)
-	local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = #self.TabList + 1}, tabList)
-	bind(btn, "BackgroundColor3", "Elem"); corner(btn, 8)
+local function openTab(t)
+	if tabActive == t then return end
+	if tabActive then tabActive._page.Visible = false end
+	tabActive = t
+	t._page.Visible = true
+	t._page.Position = UDim2.fromOffset(16, 0)
+	Anim.to(t._page, {Position = UDim2.fromOffset(0, 0)}, 2, 0.22)
+	Model.touch(t.id)
+	refreshTabs()
+	updateTitle()
+end
+
+local function addTab(mod)
+	local ok, err = pcall(Contract.check, mod, ITAB)
+	if not ok then
+		warn("[nitro] " .. tostring(err))
+		return
+	end
+	local btn = make("TextButton", {Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = #tabs + 1}, tabList)
+	bind(btn, "BackgroundColor3", "Elem")
+	corner(btn, 8)
 	local bar = make("Frame", {Size = UDim2.fromOffset(3, 16), Position = UDim2.new(0, 0, 0.5, -8), BackgroundTransparency = 1}, btn)
-	bind(bar, "BackgroundColor3", "Accent"); corner(bar, 2)
-	local ic = label(btn, icon or "•", 15, "Sub", {Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(22, 32), TextXAlignment = Enum.TextXAlignment.Center})
-	local nm = label(btn, pair, 13, "Sub", {Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd})
-	tab.page = make("ScrollingFrame", {
+	bind(bar, "BackgroundColor3", "Accent")
+	corner(bar, 2)
+	local ic = lbl(btn, mod.icon, 15, "Sub", {Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(22, 32), TextXAlignment = Enum.TextXAlignment.Center})
+	local nm = lbl(btn, mod.name, 13, "Sub", {Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -60, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd})
+	local dotT = make("Frame", {Size = UDim2.fromOffset(6, 6), Position = UDim2.new(1, -12, 0.5, -3), Visible = false}, btn)
+	bind(dotT, "BackgroundColor3", "Accent")
+	corner(dotT, 3)
+	local page = make("ScrollingFrame", {
 		Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScrollBarThickness = 3, Visible = false,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, Pages)
-	bind(tab.page, "ScrollBarImageColor3", "Accent")
-	make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, tab.page)
-	pad(tab.page, 14, 4, 14, 14)
-	function tab.refresh()
-		tween(btn, {BackgroundTransparency = tab.active and 0 or 1}, 0.2)
-		tween(bar, {BackgroundTransparency = tab.active and 0 or 1}, 0.2)
-		tween(ic, {TextColor3 = tab.active and col("Accent") or col("Sub")}, 0.2)
-		tween(nm, {TextColor3 = tab.active and col("Text") or col("Sub")}, 0.2)
-	end
-	hooks[#hooks + 1] = tab.refresh
-	btn.Activated:Connect(function() sfx(); openTab(tab) end)
-	self.TabList[#self.TabList + 1] = tab
-	self.Tabs[#self.TabList] = tab
-	if not self.Current then openTab(tab) end
-	return tab
+	make("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, page)
+	pad(page, 14, 4, 14, 14)
+	mod._btn, mod._bar, mod._ic, mod._nm, mod._dot, mod._page = btn, bar, ic, nm, dotT, page
+	tabs[#tabs + 1] = mod
+	btn.Activated:Connect(function()
+		sfx()
+		openTab(mod)
+	end)
+	Kernel.run("tab." .. mod.id, mod.render, mod, page)
+	if Kernel.killed["tab." .. mod.id] then ic.TextColor3 = Style.get("Sub", "error") end
+	if not tabActive then openTab(mod) end
+	return mod
 end
-Window.Tabs = {}
 
 ----------------------------------------------------------------
--- open/close + fab
+-- open/close, fab, atalhos
 ----------------------------------------------------------------
 local opened = true
 local function setOpen(v)
 	if v == opened then return end
 	opened = v
+	Main.Visible = true
+	local base = Store.get("ui.scale") / 100
 	if v then
-		Main.Visible = true
-		if not S.Reduced then scaler.Scale = S.Scale * 0.9 end
-		tween(scaler, {Scale = S.Scale}, 0.3)
+		scaler.Scale = base * 0.9
+		Anim.to(scaler, {Scale = base}, 2, 0.3)
 	else
-		tween(scaler, {Scale = S.Scale * 0.9}, 0.18)
-		task.delay(S.Reduced and 0 or dur(0.18), function() if not opened then Main.Visible = false end end)
+		Anim.to(scaler, {Scale = base * 0.9}, 2, 0.18)
+		task.delay(0.2, function()
+			if not opened then Main.Visible = false end
+		end)
 	end
 end
 
-miniB.Activated:Connect(function() sfx(); setOpen(false) end)
-
 local lastClose = 0
+miniB.Activated:Connect(function()
+	sfx()
+	setOpen(false)
+end)
 closeB.Activated:Connect(function()
 	sfx()
-	if tick() - lastClose < 2 then env.NitroUnload() return end
-	lastClose = tick()
-	Window:Notify({Title = {"Descarregar","Unload"}, Content = {"Toque × de novo pra fechar.","Tap × again to close."}, Duration = 2})
+	if now() - lastClose < 2 then
+		env.NitroV4.unload()
+		return
+	end
+	lastClose = now()
+	Kernel.toast(isEN() and "Tap × again to unload." or "Toque × de novo pra descarregar.", isEN() and "Unload" or "Descarregar")
 end)
 
 local Fab = make("TextButton", {Size = UDim2.fromOffset(46, 46), Position = UDim2.new(0, 16, 0.5, -23), Text = "N", TextSize = 20, AutoButtonColor = false}, gui)
-bind(Fab, "BackgroundColor3", "Accent"); bind(Fab, "TextColor3", "Bg")
-corner(Fab, 23); stroke(Fab, "Stroke", 1, 0.3); regFont(Fab)
-local fabMoved = draggable(Fab, Fab, function() return 1 end)
-Fab.Activated:Connect(function() if not fabMoved() then sfx(); setOpen(not opened) end end)
+bind(Fab, "BackgroundColor3", "Accent")
+bind(Fab, "TextColor3", "Bg")
+corner(Fab, 23)
+regFont(Fab)
+Fab.Activated:Connect(function()
+	sfx()
+	setOpen(not opened)
+end)
 
 track(UIS.InputBegan:Connect(function(i, gp)
 	if gp or UIS:GetFocusedTextBox() then return end
-	local ok, k = pcall(function() return Enum.KeyCode[S.Key] end)
+	if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
+		if i.KeyCode == Enum.KeyCode.Z then Bus.undo() return end
+		if i.KeyCode == Enum.KeyCode.Y then Bus.redo() return end
+	end
+	local ok, k = pcall(function() return Enum.KeyCode[Store.get("ui.key")] end)
 	if ok and k and i.KeyCode == k then setOpen(not opened) end
 end))
 
 ----------------------------------------------------------------
--- profile + look
+-- modulos de aba
 ----------------------------------------------------------------
-local bannerTitle
-local function refreshProfile()
-	local shown = S.Prof.Hide and (S.Lang == "EN" and "Hidden..." or "Oculto...") or S.Prof.Name
-	nameL.Text = (S.Prof.Badge ~= "" and (S.Prof.Badge .. " ") or "") .. shown
-	tagL.Text = S.Prof.Tag
-	statusDot.BackgroundColor3 = StatusColors[S.Prof.Status] or StatusColors.Online
-	if bannerTitle then
-		bannerTitle.Text = (S.Lang == "EN" and "Welcome, " or "Bem-vindo, ") .. shown
-	end
-end
+addTab({id = "aim", name = {"Aimbot", "Aimbot"}, icon = "◎", api = "1.0.0", render = function(self, page)
+	sec(page, {"Principal", "Main"})
+	toggle(page, {"Ativar aimbot", "Enable aimbot"}, "aim.on")
+	toggle(page, {"Só segurando botão direito", "Only while holding RMB"}, "aim.hold")
+	cycle(page, {"Parte alvo", "Target part"}, "aim.part", {"Head", "UpperTorso", "HumanoidRootPart"})
+	sec(page, {"Mira", "Targeting"})
+	slider(page, {"Campo (FOV)", "Field of view"}, "aim.fov", 30, 400, 1)
+	slider(page, {"Suavidade", "Smoothness"}, "aim.smooth", 1, 20, 1)
+	toggle(page, {"Predição de movimento", "Movement prediction"}, "aim.predict")
+	sec(page, {"Filtros", "Filters"})
+	toggle(page, {"Checar time", "Team check"}, "aim.team")
+	toggle(page, {"Checar parede", "Wall check"}, "aim.wall")
+	sec(page, {"Presets", "Presets"})
+	button(page, {"Preset Prison Life", "Prison Life preset"}, function() Intent.fire("PrisonLife", {}) end)
+end})
 
-local function applyLook()
-	Main.BackgroundTransparency = S.Trans
-	Side.BackgroundTransparency = S.Trans
-	sideFill.BackgroundTransparency = S.Trans > 0 and 1 or 0
-	scaler.Scale = S.Scale
-end
+addTab({id = "esp", name = {"ESP", "ESP"}, icon = "◉", api = "1.0.0", render = function(self, page)
+	sec(page, {"Visual", "Visual"})
+	toggle(page, {"Ativar ESP", "Enable ESP"}, "esp.on")
+	toggle(page, {"Nomes e distância", "Names and distance"}, "esp.names")
+	toggle(page, {"Checar time", "Team check"}, "esp.team")
+end})
 
-local function setLang(l)
-	S.Lang = l
-	applyLang()
-	refreshProfile()
-	if Window.Current then pageTitle.Text = P(Window.Current.pair) end
-	subtitle.Text = P({"carregando...", "loading..."})
-	save()
-end
+addTab({id = "mv", name = {"Jogador", "Player"}, icon = "☻", api = "1.0.0", render = function(self, page)
+	sec(page, {"Movimento", "Movement"})
+	toggle(page, {"Velocidade", "Speed"}, "mv.speed")
+	slider(page, {"Valor da velocidade", "Speed value"}, "mv.ws", 16, 200, 1)
+	toggle(page, {"Pulo extra", "Jump boost"}, "mv.jump")
+	slider(page, {"Força do pulo", "Jump power"}, "mv.jp", 50, 300, 1)
+	toggle(page, {"Pulo infinito", "Infinite jump"}, "mv.inf")
+	sec(page, {"Colisão", "Collision"})
+	toggle(page, {"Noclip", "Noclip"}, "mv.noclip")
+	toggle(page, {"Noclip seguro (atravessa players, não paredes)", "Safe noclip (players only, walls stay)"}, "mv.safe")
+	sec(page, {"Voo", "Flight"})
+	toggle(page, {"Voar (WASD + Espaço/Ctrl)", "Fly (WASD + Space/Ctrl)"}, "mv.fly")
+	slider(page, {"Velocidade de voo", "Fly speed"}, "mv.fs", 10, 200, 1)
+	sec(page, {"Visual local", "Local visuals"})
+	toggle(page, {"Invisível (só pra você)", "Invisible (local only)"}, "mv.invis")
+end})
 
-profBtn.Activated:Connect(function() sfx(); if Window.Tabs[7] then openTab(Window.Tabs[7]) end end)
+addTab({id = "vis", name = {"Visual", "Look"}, icon = "✦", api = "1.0.0", render = function(self, page)
+	sec(page, {"Idioma", "Language"})
+	cycle(page, {"Idioma", "Language"}, "ui.lang", {"PT", "EN"})
+	sec(page, {"Aparência", "Appearance"})
+	cycle(page, {"Tema", "Theme"}, "ui.theme", THEME_NAMES, function() applyTheme() end)
+	cycle(page, {"Fonte", "Font"}, "ui.font", FONT_NAMES)
+	slider(page, {"Escala da UI", "UI scale"}, "ui.scale", 60, 130, 5, "%")
+	slider(page, {"Transparência", "Transparency"}, "ui.trans", 0, 30, 1, "%")
+	sec(page, {"Cor personalizada", "Custom accent"})
+	toggle(page, {"Usar cor própria", "Use custom color"}, "ui.accOn")
+	slider(page, {"Vermelho", "Red"}, "ui.accR", 0, 255, 1)
+	slider(page, {"Verde", "Green"}, "ui.accG", 0, 255, 1)
+	slider(page, {"Azul", "Blue"}, "ui.accB", 0, 255, 1)
+	sec(page, {"Animação", "Animation"})
+	cycle(page, {"Curva", "Easing"}, "ui.ease", EASE_NAMES)
+	slider(page, {"Velocidade", "Speed"}, "ui.anim", 1, 30, 1)
+	toggle(page, {"Movimento reduzido", "Reduced motion"}, "ui.reduced")
+	sec(page, {"Sons", "Sounds"})
+	toggle(page, {"Sons de interface", "Interface sounds"}, "ui.sounds")
+	cycle(page, {"Pacote de som", "Sound pack"}, "ui.pack", {"Click", "Soft", "Pop", "Tick"}, function() sfx() end)
+	slider(page, {"Volume", "Volume"}, "ui.vol", 0, 100, 1, "%")
+end})
 
-----------------------------------------------------------------
--- HOME
-----------------------------------------------------------------
-local home = Window:Tab({"Início","Home"}, "⌂")
-bannerTitle = home:Banner({"Bem-vindo","Welcome"}, {"Tudo que você precisa, ao alcance.","Everything you need, within reach."})
-home:Section({"Atalhos","Shortcuts"})
-home:Button({Name={"Ativar aimbot","Toggle aimbot"}, Callback = function() S.Aim.On = not S.Aim.On save() Window:Notify({Title={"Aimbot","Aimbot"}, Content={S.Aim.On and "Ligado" or "Desligado", S.Aim.On and "On" or "Off"}, Duration=2}) end})
-home:Button({Name={"Ativar ESP","Toggle ESP"}, Callback = function() S.ESP.On = not S.ESP.On save() end})
-home:Paragraph({Name={"Nitro Plus v3","Nitro Plus v3"}, Body={"Aimbot, ESP, movimento, painel, perfil e visual. Config salva sozinha.","Aimbot, ESP, movement, panel, profile and visuals. Config saves itself."}})
+addTab({id = "pf", name = {"Perfil", "Profile"}, icon = "◈", api = "1.0.0", render = function(self, page)
+	sec(page, {"Identidade", "Identity"})
+	input(page, {"Nome", "Name"}, "prof.name", "nome")
+	input(page, {"Tagline", "Tagline"}, "prof.tag", "tagline")
+	cycle(page, {"Status", "Status"}, "prof.status", {"Online", "Away", "Busy"})
+	sec(page, {"Avatar", "Avatar"})
+	button(page, {"Usar meu avatar", "Use my avatar"}, function() loadAvatar() end)
+end})
 
-----------------------------------------------------------------
--- AIMBOT
-----------------------------------------------------------------
-local A = S.Aim
-local fovC
-pcall(function()
-	fovC = Drawing.new("Circle")
-	fovC.NumSides = 64
-	fovC.Thickness = 1
-	fovC.Filled = false
-end)
+addTab({id = "pn", name = {"Painel", "Panel"}, icon = "▣", api = "1.0.0", render = function(self, page)
+	sec(page, {"Sessão", "Session"})
+	SET.sess = stat(page, {"Sessão", "Session"})
+	SET.fps = stat(page, {"FPS", "FPS"})
+	SET.ping = stat(page, {"Ping", "Ping"})
+	SET.mem = stat(page, {"Memória (MB)", "Memory (MB)"})
+	sec(page, {"Jogo", "Game"})
+	SET.game = stat(page, {"Jogo", "Game"})
+	SET.players = stat(page, {"Jogadores", "Players"})
+	SET.place = stat(page, {"PlaceId", "PlaceId"})
+	sec(page, {"Personagem", "Character"})
+	SET.hp = stat(page, {"Vida", "Health"})
+	SET.pos = stat(page, {"Posição", "Position"})
+	SET.spd = stat(page, {"Velocidade", "Speed"})
+	SET.team = stat(page, {"Time", "Team"})
+	sec(page, {"Módulos", "Modules"})
+	SET.aim = stat(page, {"Aimbot", "Aimbot"})
+	SET.esp = stat(page, {"ESP", "ESP"})
+	SET.nc = stat(page, {"Noclip", "Noclip"})
+	SET.inv = stat(page, {"Invisível", "Invisible"})
+end})
 
-local lockT = nil
-local lastShot = 0
-
-local function isEnemy(plr)
-	if plr == lp then return false end
-	if A.Team and plr.Team and lp.Team and plr.Team == lp.Team then return false end
-	if isPrison and plr.Team and plr.Team.Name == "Neutral" then return false end
-	return true
-end
-
-local function visible(part, ch, cam)
-	local p = RaycastParams.new()
-	p.FilterType = Enum.RaycastFilterType.Exclude
-	p.FilterDescendantsInstances = {lp.Character, ch}
-	local o = cam.CFrame.Position
-	return Workspace:Raycast(o, part.Position - o, p) == nil
-end
-
-local function screenDist(part, cam, mpos)
-	local sp, on = cam:WorldToViewportPoint(part.Position)
-	if not on or sp.Z <= 0 then return nil end
-	local d = (Vector2.new(sp.X, sp.Y) - mpos).Magnitude
-	if d > A.Fov then return nil end
-	return d
-end
-
-local function pickTarget(cam, mpos)
-	if A.Sticky and lockT and lockT.Parent then
-		local ch = lockT.Parent
-		local hum = ch:FindFirstChildOfClass("Humanoid")
-		if hum and hum.Health > 0 and screenDist(lockT, cam, mpos) and (not A.Wall or visible(lockT, ch, cam)) then
-			return lockT
-		end
-	end
-	local best, bestScore = nil, math.huge
-	for _, plr in ipairs(Players:GetPlayers()) do
-		local ch = plr.Character
-		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-		local part = ch and ch:FindFirstChild(A.Part)
-		if hum and part and hum.Health > 0 and isEnemy(plr) then
-			local d = screenDist(part, cam, mpos)
-			if d and (not A.Wall or visible(part, ch, cam)) then
-				local score = d
-				if A.Priority == "Distance" then score = (part.Position - cam.CFrame.Position).Magnitude
-				elseif A.Priority == "Health" then score = hum.Health end
-				if score < bestScore then bestScore, best = score, part end
-			end
-		end
-	end
-	return best
-end
-
-local function triggerReady(cam)
-	if not A.Trigger or tick() - lastShot < 0.15 then return false end
-	local p = RaycastParams.new()
-	p.FilterType = Enum.RaycastFilterType.Exclude
-	p.FilterDescendantsInstances = {lp.Character}
-	local r = Workspace:Raycast(cam.CFrame.Position, cam.CFrame.LookVector * 800, p)
-	if not r then return false end
-	local m = r.Instance:FindFirstAncestorOfClass("Model")
-	local plr = m and Players:GetPlayerFromCharacter(m)
-	return plr ~= nil and isEnemy(plr)
-end
-
-track(RunService.RenderStepped:Connect(function(dt)
-	local cam = Workspace.CurrentCamera
-	local mpos = UIS:GetMouseLocation()
-	if fovC then
-		fovC.Visible = A.On and A.ShowFov
-		fovC.Radius = A.Fov
-		fovC.Position = mpos
-		fovC.Color = col("Accent")
-	end
-	if not A.On or not cam then lockT = nil return end
-	local holding = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-	if A.Hold and not holding then lockT = nil return end
-
-	local t = pickTarget(cam, mpos)
-	lockT = t
-	if not t then return end
-
-	local pos = t.Position
-	if A.Predict then
-		local travel = (pos - cam.CFrame.Position).Magnitude / math.max(A.Proj, 1)
-		pos += t.AssemblyLinearVelocity * travel
-	end
-	if A.Jitter > 0 then
-		pos += Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * (A.Jitter * 0.05)
-	end
-
-	local k = math.clamp(60 / math.max(A.Smooth, 1), 1, 60)
-	local alpha = 1 - math.exp(-k * dt)
-	cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, pos), alpha)
-
-	if triggerReady(cam) then
-		lastShot = tick()
-		pcall(function() mouse1click() end)
-	end
-end))
-
-local aim = Window:Tab({"Aimbot","Aimbot"}, "◎")
-aim:Section({"Principal","Main"})
-aim:Toggle({Name={"Ativar aimbot","Enable aimbot"}, Default = A.On, Callback = function(v) A.On = v save() end})
-aim:Toggle({Name={"Só segurando botão direito","Only while holding RMB"}, Default = A.Hold, Callback = function(v) A.Hold = v save() end})
-aim:Toggle({Name={"Gatilho automático","Auto trigger"}, Default = A.Trigger, Callback = function(v) A.Trigger = v save() end})
-local partCycle = aim:Cycle({Name={"Parte alvo","Target part"}, Options = {"Head","UpperTorso","HumanoidRootPart"}, Default = A.Part, Callback = function(v) A.Part = v save() end})
-local prioCycle = aim:Cycle({Name={"Prioridade","Priority"}, Options = {"FOV","Distance","Health"}, Default = A.Priority, Callback = function(v) A.Priority = v save() end})
-aim:Section({"Mira","Targeting"})
-local fovSlider = aim:Slider({Name={"Campo (FOV)","Field of view"}, Min = 30, Max = 400, Default = A.Fov, Callback = function(v) A.Fov = v save() end})
-local smoothSlider = aim:Slider({Name={"Suavidade","Smoothness"}, Min = 1, Max = 20, Default = A.Smooth, Callback = function(v) A.Smooth = v save() end})
-aim:Slider({Name={"Jitter humano","Human jitter"}, Min = 0, Max = 10, Default = A.Jitter, Callback = function(v) A.Jitter = v save() end})
-aim:Toggle({Name={"Mostrar círculo","Show circle"}, Default = A.ShowFov, Callback = function(v) A.ShowFov = v save() end})
-aim:Toggle({Name={"Alvo fixo (sticky)","Sticky target"}, Default = A.Sticky, Callback = function(v) A.Sticky = v save() end})
-aim:Section({"Predição","Prediction"})
-aim:Toggle({Name={"Predição de movimento","Movement prediction"}, Default = A.Predict, Callback = function(v) A.Predict = v save() end})
-aim:Slider({Name={"Velocidade do projétil","Projectile speed"}, Min = 50, Max = 1000, Step = 10, Default = A.Proj, Callback = function(v) A.Proj = v save() end})
-aim:Section({"Filtros","Filters"})
-aim:Toggle({Name={"Checar time","Team check"}, Default = A.Team, Callback = function(v) A.Team = v save() end})
-aim:Toggle({Name={"Checar parede","Wall check"}, Default = A.Wall, Callback = function(v) A.Wall = v save() end})
-aim:Section({"Prison Life","Prison Life"})
-aim:Button({Name={"Aplicar preset Prison Life","Apply Prison Life preset"}, Callback = function()
-	A.Part = "Head"; A.Fov = 150; A.Smooth = 4; A.Team = true; A.Wall = true; A.Predict = false; A.Priority = "FOV"
-	partCycle:Set("Head", true); prioCycle:Set("FOV", true)
-	fovSlider:Set(150, true); smoothSlider:Set(4, true)
-	save()
-	Window:Notify({Title={"Prison Life","Prison Life"}, Content={"Preset aplicado.","Preset applied."}, Duration=3})
+addTab({id = "sys", name = {"Sistema", "System"}, icon = "⚙", api = "1.0.0", render = function(self, page)
+	sec(page, {"Desfazer", "Undo"})
+	button(page, {"Desfazer (Ctrl+Z)", "Undo (Ctrl+Z)"}, function() Bus.undo() end)
+	button(page, {"Refazer (Ctrl+Y)", "Redo (Ctrl+Y)"}, function() Bus.redo() end)
+	sec(page, {"Intenções", "Intents"})
+	button(page, {"Melhorar performance", "Improve performance"}, function() Intent.fire("ImprovePerformance", {fps = PN.fps}) end)
+	button(page, {"Layout limpo", "Clean layout"}, function() Intent.fire("CleanLayout", {}) end)
+	button(page, {"Modo foco", "Focus mode"}, function() Intent.fire("FocusMode", {}) end)
+	sec(page, {"Efeitos e agentes", "Effects and agents"})
+	cycle(page, {"Nível de efeitos", "Effects level"}, "fx.level", {0, 1, 2}, function() PN.manual = true end)
+	button(page, {"Reativar módulos", "Re-enable modules"}, function()
+		for k in pairs(Kernel.killed) do Kernel.killed[k] = nil end
+		Kernel.faults = {}
+	end)
+	sec(page, {"Viagem no tempo", "Time travel"})
+	button(page, {"Voltar 5 s", "Back 5 s"}, function() Snap.restore(5) end)
+	sec(page, {"Auditoria e saúde", "Audit and health"})
+	SET.audit = stat(page, {"Registros", "Records"})
+	SET.denied = stat(page, {"Negados", "Denied"})
+	SET.faults = stat(page, {"Módulos com falha", "Faulty modules"})
+	SET.toggles = stat(page, {"Toggles com erro", "Toggles with error"})
+	sec(page, {"Util", "Utility"})
+	toggle(page, {"Anti-AFK", "Anti-AFK"}, "util.afk")
+	button(page, {"Reconectar", "Rejoin"}, function() TeleportService:Teleport(game.PlaceId, lp) end)
+	button(page, {"Copiar JobId", "Copy JobId"}, function()
+		if setclipboard then setclipboard(game.JobId) end
+		Kernel.toast(game.JobId, "JobId")
+	end)
 end})
 
 ----------------------------------------------------------------
--- ESP
+-- gameplay (exporta só o que o unload precisa)
 ----------------------------------------------------------------
-local E = S.ESP
-local espObjs = {}
+local G = {}
+do
+	local fovC
+	pcall(function()
+		fovC = Drawing.new("Circle")
+		fovC.NumSides = 64
+		fovC.Filled = false
+	end)
 
-local function clearEsp(plr)
-	local e = espObjs[plr]
-	if e then
-		if e.hl then e.hl:Destroy() end
-		if e.bb then e.bb:Destroy() end
-		espObjs[plr] = nil
+	local function hum()
+		local c = lp.Character
+		return c and c:FindFirstChildOfClass("Humanoid")
 	end
-end
 
-task.spawn(function()
-	while alive do
+	local function isEnemy(plr)
+		if plr == lp then return false end
+		if Store.get("aim.team") and plr.Team and lp.Team and plr.Team == lp.Team then return false end
+		if isPrison and plr.Team and plr.Team.Name == "Neutral" then return false end
+		return true
+	end
+
+	local function visible(part, ch, cam)
+		local p = RaycastParams.new()
+		p.FilterType = Enum.RaycastFilterType.Exclude
+		p.FilterDescendantsInstances = {lp.Character, ch}
+		return Workspace:Raycast(cam.CFrame.Position, part.Position - cam.CFrame.Position, p) == nil
+	end
+
+	local function pickTarget(cam, mpos)
+		local fov, partName = Store.get("aim.fov"), Store.get("aim.part")
+		local best, bd = nil, fov
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local ch = plr.Character
+			local h = ch and ch:FindFirstChildOfClass("Humanoid")
+			local p = ch and ch:FindFirstChild(partName)
+			if h and p and h.Health > 0 and isEnemy(plr) then
+				local sp, on = cam:WorldToViewportPoint(p.Position)
+				if on and sp.Z > 0 then
+					local d = (Vector2.new(sp.X, sp.Y) - mpos).Magnitude
+					if d < bd and (not Store.get("aim.wall") or visible(p, ch, cam)) then
+						bd, best = d, p
+					end
+				end
+			end
+		end
+		return best
+	end
+
+	local function aimStep(dt)
+		local cam = Workspace.CurrentCamera
+		local mpos = UIS:GetMouseLocation()
+		if fovC then
+			fovC.Visible = Store.get("aim.on") and Kernel.flags.aimbot
+			fovC.Radius = Store.get("aim.fov")
+			fovC.Position = mpos
+			fovC.Color = Style.get("Accent")
+			fovC.Thickness = Kernel.canary("ringV2", 50) and 2 or 1
+		end
+		if not Kernel.flags.aimbot or not Store.get("aim.on") or not cam then return end
+		if Store.get("aim.hold") and not UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
+		local t = pickTarget(cam, mpos)
+		if not t then return end
+		local pos = t.Position
+		if Store.get("aim.predict") then pos += t.AssemblyLinearVelocity * 0.12 end
+		local k = math.clamp(60 / math.max(Store.get("aim.smooth"), 1), 1, 60)
+		cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(cam.CFrame.Position, pos), 1 - math.exp(-k * dt))
+	end
+
+	local espObj = {}
+	local function clearEsp(plr)
+		local e = espObj[plr]
+		if e then
+			if e.hl then e.hl:Destroy() end
+			if e.bb then e.bb:Destroy() end
+			espObj[plr] = nil
+		end
+	end
+
+	local function espStep()
 		local myRoot = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= lp then
 				local ch = plr.Character
 				local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-				local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-				local on = E.On and hrp and hum and hum.Health > 0
-				if on and E.Team and not isEnemy(plr) then on = false end
+				local h = ch and ch:FindFirstChildOfClass("Humanoid")
+				local on = Store.get("esp.on") and Kernel.flags.esp and hrp and h and h.Health > 0
+				if on and Store.get("esp.team") and not isEnemy(plr) then on = false end
 				if on then
-					local e = espObjs[plr] or {}
-					espObjs[plr] = e
+					local e = espObj[plr] or {}
+					espObj[plr] = e
 					if not e.hl or e.hl.Parent ~= ch then
 						if e.hl then e.hl:Destroy() end
-						e.hl = make("Highlight", {Name = "NitroESP", DepthMode = Enum.HighlightDepthMode.AlwaysOnTop}, ch)
+						e.hl = make("Highlight", {DepthMode = Enum.HighlightDepthMode.AlwaysOnTop, FillTransparency = 0.6}, ch)
 					end
-					e.hl.FillColor = col("Accent")
-					e.hl.FillTransparency = 0.6
-					e.hl.OutlineColor = col("Text")
-					if E.Names then
+					e.hl.FillColor = Style.get("Accent")
+					e.hl.OutlineColor = Style.get("Text")
+					if Store.get("esp.names") then
 						if not e.bb or e.bb.Parent ~= hrp then
 							if e.bb then e.bb:Destroy() end
 							e.bb = make("BillboardGui", {Size = UDim2.fromOffset(180, 20), StudsOffset = Vector3.new(0, 3.5, 0), AlwaysOnTop = true}, hrp)
 							e.tl = make("TextLabel", {Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, TextSize = 12, TextStrokeTransparency = 0.4}, e.bb)
 						end
-						local dist = myRoot and math.floor((hrp.Position - myRoot.Position).Magnitude) or 0
-						local hp = E.Health and string.format(" · %dhp", math.floor(hum.Health)) or ""
-						e.tl.Text = string.format("%s [%dm]%s", plr.DisplayName, dist, hp)
-						e.tl.TextColor3 = col("Text")
-						e.tl.Font = Fonts[S.Font]
+						local d = myRoot and math.floor((hrp.Position - myRoot.Position).Magnitude) or 0
+						e.tl.Text = string.format("%s [%dm] %dhp", plr.DisplayName, d, math.floor(h.Health))
+						e.tl.TextColor3 = Style.get("Text")
+						e.tl.Font = FONTS[Store.get("ui.font")] or Enum.Font.Gotham
 						e.bb.Enabled = true
 					elseif e.bb then
 						e.bb.Enabled = false
@@ -893,377 +1338,278 @@ task.spawn(function()
 				end
 			end
 		end
-		task.wait(0.4)
-	end
-end)
-
-track(Players.PlayerRemoving:Connect(clearEsp))
-
-local esp = Window:Tab({"ESP","ESP"}, "◉")
-esp:Section({"Visual","Visual"})
-esp:Toggle({Name={"Ativar ESP","Enable ESP"}, Default = E.On, Callback = function(v)
-	E.On = v
-	if not v then for p in pairs(espObjs) do clearEsp(p) end end
-	save()
-end})
-esp:Toggle({Name={"Nomes e distância","Names and distance"}, Default = E.Names, Callback = function(v) E.Names = v save() end})
-esp:Toggle({Name={"Mostrar vida","Show health"}, Default = E.Health, Callback = function(v) E.Health = v save() end})
-esp:Toggle({Name={"Checar time","Team check"}, Default = E.Team, Callback = function(v) E.Team = v save() end})
-
-----------------------------------------------------------------
--- PLAYER / MOVEMENT
-----------------------------------------------------------------
-local M = S.Move
-local function hum()
-	local c = lp.Character
-	return c and c:FindFirstChildOfClass("Humanoid")
-end
-
-local prevWalk, prevJump = nil, nil
-local origCollide = {}
-local invisState = false
-local origBright = nil
-local origFov = nil
-
-track(RunService.Heartbeat:Connect(function()
-	local h = hum()
-	local ch = lp.Character
-	local root = ch and ch:FindFirstChild("HumanoidRootPart")
-	if not h then return end
-
-	if M.Speed then
-		if not prevWalk then prevWalk = h.WalkSpeed end
-		h.WalkSpeed = M.WS
-	elseif prevWalk then h.WalkSpeed = prevWalk; prevWalk = nil end
-
-	if M.Jump then
-		if not prevJump then prevJump = h.JumpPower end
-		h.UseJumpPower = true
-		h.JumpPower = M.JP
-	elseif prevJump then h.JumpPower = prevJump; prevJump = nil end
-
-	if M.Fly and root then
-		local cf = Workspace.CurrentCamera.CFrame
-		local dir = Vector3.zero
-		if UIS:IsKeyDown(Enum.KeyCode.W) then dir += cf.LookVector end
-		if UIS:IsKeyDown(Enum.KeyCode.S) then dir -= cf.LookVector end
-		if UIS:IsKeyDown(Enum.KeyCode.D) then dir += cf.RightVector end
-		if UIS:IsKeyDown(Enum.KeyCode.A) then dir -= cf.RightVector end
-		if UIS:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.yAxis end
-		if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.yAxis end
-		root.AssemblyLinearVelocity = dir.Magnitude > 0 and dir.Unit * M.FS or Vector3.zero
 	end
 
-	if ch then
-		if M.Invis then
-			for _, p in ipairs(ch:GetDescendants()) do
-				if p:IsA("BasePart") or p:IsA("Decal") then
-					pcall(function() p.LocalTransparencyModifier = 1 end)
-				end
-			end
-			invisState = true
-		elseif invisState then
-			for _, p in ipairs(ch:GetDescendants()) do
-				if p:IsA("BasePart") or p:IsA("Decal") then
-					pcall(function() p.LocalTransparencyModifier = 0 end)
-				end
-			end
-			invisState = false
-		end
-	end
-
-	if M.FovOn then
-		Workspace.CurrentCamera.FieldOfView = M.Cam
-	elseif origFov then
-		Workspace.CurrentCamera.FieldOfView = origFov
-		origFov = nil
-	end
-	if M.FovOn and not origFov then origFov = 70 end
-end))
-
--- noclip: "safe" mode keeps the root collidable, so walls and floors still stop you
-track(RunService.Stepped:Connect(function()
-	local ch = lp.Character
-	if not ch then return end
-	local root = ch:FindFirstChild("HumanoidRootPart")
-	for _, p in ipairs(ch:GetDescendants()) do
-		if p:IsA("BasePart") then
-			if M.Noclip then
-				if origCollide[p] == nil then origCollide[p] = p.CanCollide end
-				p.CanCollide = M.Safe and p == root
-			elseif origCollide[p] ~= nil then
-				p.CanCollide = origCollide[p]
-				origCollide[p] = nil
-			end
-		end
-	end
-end))
-
-track(UIS.JumpRequest:Connect(function()
-	if M.Inf then
+	local prev = {}
+	local function moveStep()
 		local h = hum()
-		if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
-	end
-end))
-
-local pl = Window:Tab({"Jogador","Player"}, "☻")
-pl:Section({"Movimento","Movement"})
-pl:Toggle({Name={"Velocidade","Speed"}, Default = M.Speed, Callback = function(v) M.Speed = v save() end})
-pl:Slider({Name={"Valor da velocidade","Speed value"}, Min = 16, Max = 200, Default = M.WS, Callback = function(v) M.WS = v save() end})
-pl:Toggle({Name={"Pulo extra","Jump boost"}, Default = M.Jump, Callback = function(v) M.Jump = v save() end})
-pl:Slider({Name={"Força do pulo","Jump power"}, Min = 50, Max = 300, Default = M.JP, Callback = function(v) M.JP = v save() end})
-pl:Toggle({Name={"Pulo infinito","Infinite jump"}, Default = M.Inf, Callback = function(v) M.Inf = v save() end})
-pl:Section({"Colisão","Collision"})
-pl:Toggle({Name={"Noclip","Noclip"}, Default = M.Noclip, Callback = function(v) M.Noclip = v save() end})
-pl:Toggle({Name={"Noclip seguro (não atravessa paredes)","Safe noclip (no wall clipping)"}, Default = M.Safe, Callback = function(v) M.Safe = v save() end})
-pl:Section({"Voo","Flight"})
-pl:Toggle({Name={"Voar (WASD + Espaço/Ctrl)","Fly (WASD + Space/Ctrl)"}, Default = M.Fly, Callback = function(v) M.Fly = v save() end})
-pl:Slider({Name={"Velocidade de voo","Fly speed"}, Min = 10, Max = 200, Default = M.FS, Callback = function(v) M.FS = v save() end})
-pl:Section({"Visual local","Local visuals"})
-pl:Toggle({Name={"Invisível (só pra você)","Invisible (local only)"}, Default = M.Invis, Callback = function(v) M.Invis = v save() end})
-pl:Toggle({Name={"Campo de visão","Field of view"}, Default = M.FovOn, Callback = function(v) M.FovOn = v save() end})
-pl:Slider({Name={"FOV da câmera","Camera FOV"}, Min = 40, Max = 120, Default = M.Cam, Callback = function(v) M.Cam = v save() end})
-pl:Toggle({Name={"Iluminação forte","Full bright"}, Default = M.Bright, Callback = function(v)
-	M.Bright = v
-	if v then
-		if not origBright then
-			origBright = {Brightness = Lighting.Brightness, ClockTime = Lighting.ClockTime, GlobalShadows = Lighting.GlobalShadows, Ambient = Lighting.Ambient}
-		end
-		Lighting.Brightness = 2; Lighting.ClockTime = 14; Lighting.GlobalShadows = false; Lighting.Ambient = rgb(180,180,180)
-	elseif origBright then
-		for k, val in pairs(origBright) do Lighting[k] = val end
-		origBright = nil
-	end
-	save()
-end})
-
-----------------------------------------------------------------
--- UTILITIES
-----------------------------------------------------------------
-local util = Window:Tab({"Utilidades","Utilities"}, "✦")
-util:Section({"Servidor","Server"})
-util:Toggle({Name={"Anti-AFK","Anti-AFK"}, Default = S.Util.AFK, Callback = function(v) S.Util.AFK = v save() end})
-util:Button({Name={"Reconectar","Rejoin"}, Callback = function() TeleportService:Teleport(game.PlaceId, lp) end})
-util:Button({Name={"Trocar de servidor","Server hop"}, Callback = function()
-	local ok, res = pcall(function()
-		return HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
-	end)
-	if ok and res and res.data then
-		for _, s in ipairs(res.data) do
-			if s.id ~= game.JobId and s.playing < s.maxPlayers then
-				TeleportService:TeleportToPlaceInstance(game.PlaceId, s.id, lp)
-				return
+		local ch = lp.Character
+		local root = ch and ch:FindFirstChild("HumanoidRootPart")
+		if h then
+			if Store.get("mv.speed") then
+				prev.ws = prev.ws or h.WalkSpeed
+				h.WalkSpeed = Store.get("mv.ws")
+			elseif prev.ws then
+				h.WalkSpeed = prev.ws
+				prev.ws = nil
+			end
+			if Store.get("mv.jump") then
+				prev.jp = prev.jp or h.JumpPower
+				h.UseJumpPower = true
+				h.JumpPower = Store.get("mv.jp")
+			elseif prev.jp then
+				h.JumpPower = prev.jp
+				prev.jp = nil
 			end
 		end
+		if Store.get("mv.fly") and Kernel.flags.fly and root then
+			local cf = Workspace.CurrentCamera.CFrame
+			local d = Vector3.zero
+			if UIS:IsKeyDown(Enum.KeyCode.W) then d += cf.LookVector end
+			if UIS:IsKeyDown(Enum.KeyCode.S) then d -= cf.LookVector end
+			if UIS:IsKeyDown(Enum.KeyCode.D) then d += cf.RightVector end
+			if UIS:IsKeyDown(Enum.KeyCode.A) then d -= cf.RightVector end
+			if UIS:IsKeyDown(Enum.KeyCode.Space) then d += Vector3.yAxis end
+			if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then d -= Vector3.yAxis end
+			root.AssemblyLinearVelocity = d.Magnitude > 0 and d.Unit * Store.get("mv.fs") or Vector3.zero
+		end
 	end
-	Window:Notify({Title={"Servidor","Server"}, Content={"Nenhum servidor livre.","No open server found."}, Duration=3})
-end})
-util:Button({Name={"Copiar JobId","Copy JobId"}, Callback = function()
-	if setclipboard then setclipboard(game.JobId) end
-	Window:Notify({Title={"Copiado","Copied"}, Content=game.JobId, Duration=3})
-end})
 
-track(lp.Idled:Connect(function()
-	if S.Util.AFK then
-		VirtualUser:CaptureController()
-		VirtualUser:ClickButton2(Vector2.new())
-	end
-end))
-
-----------------------------------------------------------------
--- PANEL (advanced stats)
-----------------------------------------------------------------
-local pn = Window:Tab({"Painel","Panel"}, "▣")
-pn:Section({"Sessão","Session"})
-local setSession = pn:Stat({"Sessão","Session"}, "00:00")
-local setFps = pn:Stat({"FPS","FPS"}, "-")
-local setPing = pn:Stat({"Ping","Ping"}, "-")
-local setMem = pn:Stat({"Memória (MB)","Memory (MB)"}, "-")
-pn:Section({"Jogo","Game"})
-local setGame = pn:Stat({"Jogo","Game"}, "...")
-local setJob = pn:Stat({"JobId","JobId"}, string.sub(game.JobId, 1, 13) .. "…")
-local setPlayers = pn:Stat({"Jogadores","Players"}, "-")
-local setPlace = pn:Stat({"PlaceId","PlaceId"}, game.PlaceId)
-pn:Section({"Personagem","Character"})
-local setHp = pn:Stat({"Vida","Health"}, "-")
-local setPos = pn:Stat({"Posição","Position"}, "-")
-local setSpd = pn:Stat({"Velocidade","Speed"}, "-")
-local setTeam = pn:Stat({"Time","Team"}, "-")
-pn:Section({"Módulos","Modules"})
-local setAim = pn:Stat({"Aimbot","Aimbot"}, "-")
-local setEsp = pn:Stat({"ESP","ESP"}, "-")
-local setNc = pn:Stat({"Noclip","Noclip"}, "-")
-local setInv = pn:Stat({"Invisível","Invisible"}, "-")
-
-local function onOff(b) return b and (S.Lang == "EN" and "on" or "ligado") or (S.Lang == "EN" and "off" or "desligado") end
-
-----------------------------------------------------------------
--- PROFILE
-----------------------------------------------------------------
-local pf = Window:Tab({"Perfil","Profile"}, "◈")
-pf:Section({"Identidade","Identity"})
-pf:Input({Name={"Nome","Name"}, Default = S.Prof.Name, Placeholder = "nome", Callback = function(t)
-	if t ~= "" then S.Prof.Name = t refreshProfile() save() end
-end})
-pf:Input({Name={"Tagline","Tagline"}, Default = S.Prof.Tag, Placeholder = "tagline", Callback = function(t)
-	S.Prof.Tag = t refreshProfile() save()
-end})
-pf:Input({Name={"Bio","Bio"}, Default = S.Prof.Bio, Placeholder = "bio", Callback = function(t)
-	S.Prof.Bio = t save()
-end})
-pf:Input({Name={"Título","Title"}, Default = S.Prof.Title, Placeholder = "título", Callback = function(t)
-	S.Prof.Title = t save()
-end})
-pf:Cycle({Name={"Selo","Badge"}, Options = BadgeNames, Default = S.Prof.Badge, Callback = function(v)
-	S.Prof.Badge = v refreshProfile() save()
-end})
-pf:Input({Name={"Avatar por username","Avatar by username"}, Placeholder = "username roblox", Callback = function(t)
-	local ok, id = pcall(function() return Players:GetUserIdFromNameAsync(t) end)
-	if ok and id then
-		S.Prof.AvatarId = id loadAvatar(id) save()
-	else
-		Window:Notify({Title={"Avatar","Avatar"}, Content={"Usuário não encontrado.","User not found."}, Duration=3})
-	end
-end})
-pf:Button({Name={"Usar meu avatar","Use my avatar"}, Callback = function()
-	S.Prof.AvatarId = lp.UserId loadAvatar(lp.UserId) save()
-end})
-pf:Section({"Presença","Presence"})
-pf:Cycle({Name={"Status","Status"}, Options = StatusNames, Default = S.Prof.Status, Callback = function(v)
-	S.Prof.Status = v refreshProfile() save()
-end})
-pf:Toggle({Name={"Ocultar meu nome","Hide my name"}, Default = S.Prof.Hide, Callback = function(v)
-	S.Prof.Hide = v refreshProfile() save()
-end})
-
-----------------------------------------------------------------
--- CONFIG
-----------------------------------------------------------------
-local st = Window:Tab({"Config","Settings"}, "⚙")
-st:Section({"Idioma","Language"})
-st:Cycle({Name={"Idioma","Language"}, Options = {"PT","EN"}, Default = S.Lang, Callback = function(v) setLang(v) end})
-st:Section({"Aparência","Appearance"})
-st:Cycle({Name={"Tema","Theme"}, Options = ThemeNames, Default = S.Theme, Callback = function(v)
-	S.Theme = v S.Accent = nil applyTheme() save()
-end})
-st:Cycle({Name={"Fonte","Font"}, Options = FontNames, Default = S.Font, Callback = function(v)
-	S.Font = v applyFont() save()
-end})
-st:Slider({Name={"Transparência","Transparency"}, Min = 0, Max = 30, Default = math.floor(S.Trans * 100), Suffix = "%", Callback = function(v)
-	S.Trans = v / 100 applyLook() save()
-end})
-st:Slider({Name={"Escala da UI","UI scale"}, Min = 60, Max = 130, Step = 5, Default = math.floor(S.Scale * 100), Suffix = "%", Callback = function(v)
-	S.Scale = v / 100 applyLook() save()
-end})
-st:Section({"Cor personalizada","Custom accent"})
-local acc = col("Accent")
-local rgbS = {}
-local function setAccent()
-	S.Accent = {rgbS[1].Value, rgbS[2].Value, rgbS[3].Value}
-	applyTheme() save()
-end
-rgbS[1] = st:Slider({Name={"Vermelho","Red"}, Min = 0, Max = 255, Default = math.floor(acc.R * 255), Callback = setAccent})
-rgbS[2] = st:Slider({Name={"Verde","Green"}, Min = 0, Max = 255, Default = math.floor(acc.G * 255), Callback = setAccent})
-rgbS[3] = st:Slider({Name={"Azul","Blue"}, Min = 0, Max = 255, Default = math.floor(acc.B * 255), Callback = setAccent})
-st:Button({Name={"Resetar cor","Reset accent"}, Callback = function()
-	S.Accent = nil applyTheme() save()
-	local a = col("Accent")
-	rgbS[1]:Set(math.floor(a.R * 255), true)
-	rgbS[2]:Set(math.floor(a.G * 255), true)
-	rgbS[3]:Set(math.floor(a.B * 255), true)
-end})
-st:Section({"Animação","Animation"})
-st:Cycle({Name={"Curva","Easing"}, Options = EaseNames, Default = S.Ease, Callback = function(v) S.Ease = v save() end})
-st:Slider({Name={"Velocidade","Speed"}, Min = 1, Max = 30, Default = S.Anim, Suffix = "", Callback = function(v) S.Anim = v save() end})
-st:Toggle({Name={"Movimento reduzido","Reduced motion"}, Default = S.Reduced, Callback = function(v) S.Reduced = v save() end})
-st:Section({"Sons","Sounds"})
-st:Toggle({Name={"Sons de interface","Interface sounds"}, Default = S.Sounds, Callback = function(v) S.Sounds = v save() end})
-st:Cycle({Name={"Pacote de som","Sound pack"}, Options = PackNames, Default = S.Pack, Callback = function(v) S.Pack = v save() sfx() end})
-st:Slider({Name={"Volume","Volume"}, Min = 0, Max = 100, Default = S.Vol, Suffix = "%", Callback = function(v) S.Vol = v save() end})
-st:Input({Name={"ID de som custom","Custom sound ID"}, Default = S.SndId, Placeholder = "rbxassetid://...", Callback = function(t)
-	S.SndId = t save()
-end})
-st:Section({"Atalhos","Shortcuts"})
-st:Keybind({Name={"Tecla mostrar/ocultar","Toggle UI key"}, Default = Enum.KeyCode[S.Key] or Enum.KeyCode.RightShift, Changed = function(k)
-	S.Key = k.Name save()
-end})
-st:Button({Name={"Resetar posição","Reset position"}, Callback = function() Main.Position = UDim2.fromScale(0.5, 0.5) end})
-st:Section({"Config","Config"})
-st:Button({Name={"Copiar config","Copy config"}, Callback = function()
-	if setclipboard then setclipboard(HttpService:JSONEncode(S)) end
-	Window:Notify({Title={"Config","Config"}, Content={"Copiada.","Copied."}, Duration=3})
-end})
-st:Button({Name={"Descarregar hub","Unload hub"}, Callback = function() env.NitroUnload() end})
-
-----------------------------------------------------------------
--- boot + live stats
-----------------------------------------------------------------
-applyLook()
-applyLang()
-refreshProfile()
-loadAvatar(S.Prof.AvatarId)
-
-local t0, frames = tick(), 0
-track(RunService.Heartbeat:Connect(function() frames += 1 end))
-
-task.spawn(function()
-	local ok, info = pcall(function() return Marketplace:GetProductInfo(game.PlaceId) end)
-	local gname = ok and info and info.Name or (S.Lang == "EN" and "Unknown" or "Desconhecido")
-	subtitle.Text = gname
-	setGame(gname)
-	while alive and gui.Parent do
-		task.wait(1)
-		local e = math.floor(tick() - t0)
-		setSession(string.format("%02d:%02d", e // 60, e % 60))
-		setFps(frames)
-		frames = 0
-		local okp, ping = pcall(function()
-			return Stats.Network.ServerStatsItem["Data Ping"]:GetValueString()
-		end)
-		setPing(okp and ping or "-")
-		local okm, mem = pcall(function() return Stats:GetTotalMemoryUsageMb() end)
-		setMem(okm and math.floor(mem) or "-")
-		setPlayers(#Players:GetPlayers() .. "/" .. Players.MaxPlayers)
-
-		local h = hum()
-		local root = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
-		setHp(h and math.floor(h.Health) or "-")
-		setPos(root and string.format("%d, %d, %d", root.Position.X, root.Position.Y, root.Position.Z) or "-")
-		setSpd(root and string.format("%.1f", root.AssemblyLinearVelocity.Magnitude) or "-")
-		setTeam(lp.Team and lp.Team.Name or "-")
-
-		setAim(onOff(A.On))
-		setEsp(onOff(E.On))
-		setNc(onOff(M.Noclip))
-		setInv(onOff(M.Invis))
-	end
-end)
-
-env.NitroUnload = function()
-	alive = false
-	for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-	for p in pairs(espObjs) do clearEsp(p) end
-	if fovC then pcall(function() fovC:Remove() end) end
-	local ch = lp.Character
-	if ch then
+	local function setInvis(on)
+		local ch = lp.Character
+		if not ch then return end
 		for _, p in ipairs(ch:GetDescendants()) do
-			if p:IsA("BasePart") then
-				if origCollide[p] ~= nil then p.CanCollide = origCollide[p] end
-				pcall(function() p.LocalTransparencyModifier = 0 end)
+			if p:IsA("BasePart") then p.LocalTransparencyModifier = on and 1 or 0 end
+		end
+	end
+
+	-- noclip seguro: só ignora colisão de outros players, paredes continuam sólidas
+	local saved = {}
+	local function setCollide(p, v)
+		if saved[p] == nil then saved[p] = p.CanCollide end
+		p.CanCollide = v
+	end
+
+	local function restoreAll()
+		for p, v in pairs(saved) do
+			if p.Parent then p.CanCollide = v end
+		end
+		saved = {}
+	end
+
+	local function noclipStep()
+		if not Store.get("mv.noclip") then
+			if next(saved) then restoreAll() end
+			return
+		end
+		if Store.get("mv.safe") then
+			for _, plr in ipairs(Players:GetPlayers()) do
+				local ch = plr ~= lp and plr.Character
+				if ch then
+					for _, p in ipairs(ch:GetDescendants()) do
+						if p:IsA("BasePart") then setCollide(p, false) end
+					end
+				end
+			end
+		else
+			local ch = lp.Character
+			if ch then
+				for _, p in ipairs(ch:GetDescendants()) do
+					if p:IsA("BasePart") then setCollide(p, false) end
+				end
 			end
 		end
 	end
-	local h = hum()
-	if h and prevWalk then h.WalkSpeed = prevWalk end
-	if h and prevJump then h.JumpPower = prevJump end
-	if origFov then Workspace.CurrentCamera.FieldOfView = origFov end
-	if origBright then for k, val in pairs(origBright) do Lighting[k] = val end end
-	pcall(function() gui:Destroy() end)
-	env.NitroUnload = nil
+
+	local function checkInvariants()
+		local headers = 0
+		for _, d in ipairs(Main:GetDescendants()) do
+			if d.Name == "Header" then headers += 1 end
+		end
+		if headers ~= 1 then error(("invariante violada: %d headers"):format(headers), 0) end
+	end
+
+	local function policyTick(fps)
+		if now() - (G.lastAuto or 0) < 30 then return end
+		local list = {
+			{w = 2, score = function() return fps < 40 and 1 or -1 end},
+			{w = 1, score = function() return Store.get("ui.reduced") and 1 or 0 end},
+			{w = 3, score = function() return PN.manual and -1 or 0 end},
+		}
+		local yes = Agents.vote(list)
+		if yes and Store.get("fx.level") > 0 then
+			G.lastAuto = now()
+			Intent.fire("ImprovePerformance", {fps = fps})
+		end
+	end
+
+	local function onOff(b)
+		if isEN() then return b and "on" or "off" end
+		return b and "ligado" or "desligado"
+	end
+
+	-- subscriptions
+	Store.on("", function()
+		Fx.push({key = "save", lane = "save", run = function()
+			if writefile then writefile(FILE, HS:JSONEncode({version = 4, data = Store.data})) end
+		end})
+	end)
+	Store.on("ui.lang", function() applyLang() updateTitle() end)
+	Store.on("ui.theme", function() applyTheme() end)
+	Store.on("ui.acc", function() applyTheme() end)
+	Store.on("ui.font", function() applyFont() end)
+	Store.on("ui.scale", applyLook)
+	Store.on("ui.trans", applyLook)
+	Store.on("layout.", applyLayout)
+	Store.on("prof.", refreshProfile)
+	Store.on("mv.invis", function(v) setInvis(v) end)
+	Store.on("mv.safe", restoreAll)
+
+	track(lp.CharacterAdded:Connect(function()
+		task.wait(0.5)
+		setInvis(Store.get("mv.invis"))
+	end))
+	track(lp.Idled:Connect(function()
+		if Store.get("util.afk") then
+			VirtualUser:CaptureController()
+			VirtualUser:ClickButton2(Vector2.new())
+		end
+	end))
+	track(UIS.JumpRequest:Connect(function()
+		if Store.get("mv.inf") then
+			local h = hum()
+			if h then h:ChangeState(Enum.HumanoidStateType.Jumping) end
+		end
+	end))
+	track(Players.PlayerRemoving:Connect(clearEsp))
+
+	-- loops
+	local frames = 0
+	track(RS.Heartbeat:Connect(function()
+		frames += 1
+		Kernel.flush(0.004)
+		Kernel.run("move", moveStep)
+	end))
+	track(RS.Stepped:Connect(function() Kernel.run("noclip", noclipStep) end))
+	track(RS.RenderStepped:Connect(function(dt) Kernel.run("aimbot", aimStep, dt) end))
+
+	task.spawn(function()
+		while alive do
+			Kernel.run("esp", espStep)
+			task.wait(0.3)
+		end
+	end)
+
+	task.spawn(function()
+		local okI, info = pcall(function() return Marketplace:GetProductInfo(game.PlaceId) end)
+		local gname = (okI and info and info.Name) or (isEN() and "Unknown" or "Desconhecido")
+		subtitle.Text = gname
+		SET.game(gname)
+		local t0 = now()
+		while alive and gui.Parent do
+			local fps = frames
+			frames = 0
+			PN.fps = fps
+			local e = math.floor(now() - t0)
+			SET.sess(string.format("%02d:%02d", e // 60, e % 60))
+			SET.fps(fps)
+			local okp, ping = pcall(function()
+				return Stats.Network.ServerStatsItem["Data Ping"]:GetValueString()
+			end)
+			SET.ping(okp and ping or "-")
+			local okm, mem = pcall(function() return Stats:GetTotalMemoryUsageMb() end)
+			SET.mem(okm and math.floor(mem) or "-")
+			SET.players(#Players:GetPlayers() .. "/" .. Players.MaxPlayers)
+			SET.place(game.PlaceId)
+
+			local h = hum()
+			local root = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+			SET.hp(h and math.floor(h.Health) or "-")
+			SET.pos(root and string.format("%d, %d, %d", root.Position.X, root.Position.Y, root.Position.Z) or "-")
+			SET.spd(root and string.format("%.1f", root.AssemblyLinearVelocity.Magnitude) or "-")
+			SET.team(lp.Team and lp.Team.Name or "-")
+
+			SET.aim(onOff(Store.get("aim.on")))
+			SET.esp(onOff(Store.get("esp.on")))
+			SET.nc(onOff(Store.get("mv.noclip")))
+			SET.inv(onOff(Store.get("mv.invis")))
+
+			local nFault = 0
+			for _ in pairs(Kernel.faults) do nFault += 1 end
+			local nDenied = 0
+			for _, r in ipairs(Kernel.audit) do
+				if not r.ok then nDenied += 1 end
+			end
+			SET.audit(#Kernel.audit)
+			SET.denied(nDenied)
+			SET.faults(nFault)
+			SET.toggles(#Ecs.query(function(x) return x.kind == "toggle" and x.error end))
+
+			Kernel.run("invariants", checkInvariants)
+			Snap.take()
+			policyTick(fps)
+			task.wait(1)
+		end
+	end)
+
+	G.restoreAll, G.clearEsp, G.espObj, G.prev, G.fovC, G.setInvis, G.hum = restoreAll, clearEsp, espObj, prev, fovC, setInvis, hum
 end
 
-Window:Notify({
-	Title = {"Nitro Plus v3", "Nitro Plus v3"},
-	Content = {"Carregado. Tecla " .. S.Key .. " ou o N flutuante.", "Loaded. Key " .. S.Key .. " or floating N."},
-	Duration = 4,
-})
+----------------------------------------------------------------
+-- boot
+----------------------------------------------------------------
+local function loadCfg()
+	local ok, raw = pcall(function()
+		if isfile and isfile(FILE) then return {ver = 4, d = HS:JSONDecode(readfile(FILE)).data} end
+		if isfile and isfile(OLD_FILE) then return {ver = 3, d = HS:JSONDecode(readfile(OLD_FILE))} end
+	end)
+	if not ok or not raw or not raw.d then return nil end
+	if raw.ver == 3 then return MIG[3](raw.d) end
+	return raw.d
+end
+
+local loaded = loadCfg() or {}
+for k, f in pairs(FIELDS) do
+	Store.data[k] = coerce(f, loaded[k])
+	Store.meta[k] = {clock = 0, node = "disk"}
+end
+if isPrison and next(loaded) == nil then
+	Store.data["aim.fov"], Store.data["aim.smooth"], Store.data["aim.part"] = 150, 4, "Head"
+end
+
+setThemeLayers()
+applyLang()
+applyFont()
+applyLayout()
+applyLook()
+refreshProfile()
+loadAvatar()
+refreshTabs()
+Style.apply(true)
+
+Kernel.toast(
+	isEN() and ("Loaded. Key " .. Store.get("ui.key") .. " or the N button.") or ("Carregado. Tecla " .. Store.get("ui.key") .. " ou o botão N."),
+	"Nitro Plus v4"
+)
+
+env.NitroV4 = {
+	unload = function()
+		if not alive then return end
+		alive = false
+		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+		if G.restoreAll then G.restoreAll() end
+		for p in pairs(G.espObj or {}) do G.clearEsp(p) end
+		if G.fovC then pcall(function() G.fovC:Remove() end) end
+		local h = G.hum and G.hum()
+		if h and G.prev.ws then h.WalkSpeed = G.prev.ws end
+		if h and G.prev.jp then h.JumpPower = G.prev.jp end
+		local ch = lp.Character
+		if ch then
+			for _, p in ipairs(ch:GetDescendants()) do
+				if p:IsA("BasePart") then p.LocalTransparencyModifier = 0 end
+			end
+		end
+		pcall(function() gui:Destroy() end)
+		env.NitroV4 = nil
+	end,
+}
